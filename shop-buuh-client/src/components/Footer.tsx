@@ -1,0 +1,70 @@
+'use client';
+import Link from 'next/link';
+import { Instagram, Facebook, Send } from 'lucide-react';
+
+export default function Footer() {
+  return (
+    <footer className="w-full bg-black text-white pt-20 pb-10 px-6 md:px-12 mt-auto border-t border-neutral-900">
+      
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-16 mb-20 border-b border-neutral-900 pb-16">
+        
+        {/* Marca */}
+        <div className="flex flex-col gap-8">
+            <Link href="/" className="font-oswald text-4xl tracking-tighter hover:opacity-80 transition-opacity">Buuh</Link>
+            <p className="font-roboto text-xs text-neutral-500 leading-loose max-w-xs uppercase tracking-widest">
+                Redefiniendo el lujo sostenible en Ecuador. Piezas únicas con historias que merecen continuar.
+            </p>
+        </div>
+
+        {/* Explorar */}
+        <div className="flex flex-col gap-5">
+            <h3 className="font-oswald text-[11px] uppercase tracking-[0.3em] text-neutral-600 mb-2 font-bold">Explorar</h3>
+            <Link href="/products" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Novedades</Link>
+            <Link href="/products?category=mujer" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Catálogo Mujer</Link>
+            <Link href="/products?category=hombre" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Catálogo Hombre</Link>
+        </div>
+
+        {/* Soporte */}
+        <div className="flex flex-col gap-5">
+            <h3 className="font-oswald text-[11px] uppercase tracking-[0.3em] text-neutral-600 mb-2 font-bold">Soporte</h3>
+            <Link href="/profile/orders" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Rastrear Pedido</Link>
+            <Link href="#" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Envíos y Devoluciones</Link>
+            <Link href="#" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Preguntas Frecuentes</Link>
+        </div>
+
+        {/* Newsletter */}
+        <div className="flex flex-col gap-6">
+            <h3 className="font-oswald text-[11px] uppercase tracking-[0.3em] text-neutral-600 mb-2 font-bold">Newsletter</h3>
+            <p className="font-roboto text-[10px] text-neutral-500 uppercase tracking-widest leading-relaxed">
+                Recibe acceso anticipado a los "Drops" semanales.
+            </p>
+            <form className="flex border-b border-neutral-800 pb-2 group focus-within:border-white transition-colors">
+                <input 
+                    type="email" 
+                    placeholder="TU EMAIL" 
+                    className="bg-transparent border-none outline-none text-[10px] font-roboto tracking-[0.2em] w-full placeholder:text-neutral-700 uppercase"
+                />
+                <button type="submit" className="text-neutral-500 hover:text-white transition-colors">
+                    <Send size={14} />
+                </button>
+            </form>
+            <div className="flex gap-6 mt-2">
+                <a href="https://www.instagram.com/shop.buuh/" target="_blank" className="text-neutral-500 hover:text-white transition-colors"><Instagram size={18} /></a>
+                <a href="#" className="text-neutral-500 hover:text-white transition-colors"><Facebook size={18} /></a>
+            </div>
+        </div>
+      </div>
+
+      {/* --- BOTTOM --- */}
+      <div className="flex flex-col md:flex-row justify-between items-center gap-8">
+        <p className="font-roboto text-[9px] text-neutral-700 tracking-[0.3em] uppercase">
+            © 2025 Buuh - Basado en Quito, Ecuador.
+        </p>
+        <div className="flex gap-8">
+             <Link href="#" className="font-roboto text-[9px] text-neutral-700 tracking-[0.3em] uppercase hover:text-white transition-colors">Privacidad</Link>
+             <Link href="#" className="font-roboto text-[9px] text-neutral-700 tracking-[0.3em] uppercase hover:text-white transition-colors">Términos</Link>
+        </div>
+      </div>
+    </footer>
+  );
+}

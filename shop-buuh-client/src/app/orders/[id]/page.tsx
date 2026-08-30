@@ -1,0 +1,513 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { useAuthStore } from '@/store/auth.store';
+import { toast } from '@/store/toast.store';
+import Navbar from '@/components/Navbar';
+import Footer from '@/components/Footer';
+import { motion } from 'framer-motion';
+import { Clock, CheckCircle, AlertCircle, Upload } from 'lucide-react';
+import Link from 'next/link';
+import { apiFetch } from '@/lib/api';
+
+interface Order {
+  id: string;
+  status: string;
+  total_amount: number;
+  subtotal: number;
+  shipping_cost: number;
+  items: Array<{
+    id: string;
+    product: {
+      name: string;
+      brand: string;
+      price: number;
+      images_urls: string[];
+    };
+    quantity: number;
+    price_at_moment: number;
+  }>;
+  shipping_address_snapshot: {
+    full_name: string;
+    email: string;
+    phone: string;
+    street_address: string;
+    city: string;
+    province: string;
+    reference?: string;
+  };
+  created_at: string;
+  tracking_number?: string;
+}
+
+const BANK_INFO = {
+  bank: 'Pichincha',
+  account: '2211983076',
+  accountType: 'Ahorros',
+  holder: 'Christian Geovanny Puchaicela Curipoma',
+  id: '1726890123-7',
+};
+
+const STATUS_CONFIG = {
+  PENDING_PAYMENT: {
+    label: 'Pendiente de Pago',
+    color: 'bg-yellow-50',
+    border: 'border-yellow-200',
+    icon: Clock,
+    textColor: 'text-yellow-600',
+  },
+  WAITING_PROOF: {
+    label: 'Comprobante Recibido',
+    color: 'bg-blue-50',
+    border: 'border-blue-200',
+    icon: Upload,
+    textColor: 'text-blue-600',
+  },
+  VERIFYING_PAYMENT: {
+    label: 'Verificando Pago',
+    color: 'bg-purple-50',
+    border: 'border-purple-200',
+    icon: Clock,
+    textColor: 'text-purple-600',
+  },
+  PAID: {
+    label: 'Pagado',
+    color: 'bg-green-50',
+    border: 'border-green-200',
+    icon: CheckCircle,
+    textColor: 'text-green-600',
+  },
+  SHIPPED: {
+    label: 'Enviado',
+    color: 'bg-green-50',
+    border: 'border-green-200',
+    icon: CheckCircle,
+    textColor: 'text-green-600',
+  },
+  COMPLETED: {
+    label: 'Completado',
+    color: 'bg-green-50',
+    border: 'border-green-200',
+    icon: CheckCircle,
+    textColor: 'text-green-600',
+  },
+  CANCELLED: {
+    label: 'Cancelado',
+    color: 'bg-red-50',
+    border: 'border-red-200',
+    icon: AlertCircle,
+    textColor: 'text-red-600',
+  },
+};
+
+export default function OrderDetailPage() {
+  const { id } = useParams();
+  const router = useRouter();
+  const { token, isAuth } = useAuthStore();
+  const [order, setOrder] = useState<Order | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
+
+  useEffect(() => {
+    if (!isAuth || !token) {
+      router.push('/login');
+      return;
+    }
+
+    const fetchOrder = async () => {
+        if(!token) return;
+        setLoading(true);
+      try {
+
+        const res = await apiFetch(`/orders/${id}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          setOrder(data);
+          // Mostrar formulario si está pendiente de pago
+          if (data.status === 'PENDING_PAYMENT') {
+            setShowPaymentForm(true);
+          }
+        }
+      } catch (error) {
+        console.error('Error fetching order:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchOrder();
+  }, [id, token, isAuth, router]);
+
+  if (loading) {
+    return (
+      <main className="min-h-screen bg-white flex flex-col justify-between">
+        <Navbar />
+        <div className="flex justify-center items-center flex-grow">
+          <p className="font-roboto text-sm text-neutral-400 uppercase tracking-widest">Cargando...</p>
+        </div>
+        <Footer />
+      </main>
+    );
+  }
+
+  if (!order) {
+    return (
+      <main className="min-h-screen bg-white flex flex-col justify-between">
+        <Navbar />
+        <div className="flex flex-col justify-center items-center flex-grow gap-4">
+          <p className="font-roboto text-sm text-neutral-400 uppercase tracking-widest">Orden no encontrada</p>
+          <Link href="/profile/orders" className="bg-black text-white px-6 py-2 font-oswald text-sm uppercase">
+            Volver a Órdenes
+          </Link>
+        </div>
+        <Footer />
+      </main>
+    );
+  }
+
+  const statusConfig = STATUS_CONFIG[order.status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.PENDING_PAYMENT;
+  const StatusIcon = statusConfig.icon;
+
+  return (
+    <main className="min-h-screen bg-white flex flex-col justify-between">
+      <Navbar />
+
+      <section className="pt-24 pb-20 px-6 md:px-12 max-w-6xl mx-auto w-full flex-grow">
+        {/* ENCABEZADO */}
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-12">
+          <div className="flex items-center justify-between mb-6 pb-6 border-b border-neutral-200">
+            <div>
+              <p className="font-roboto text-[10px] uppercase tracking-[0.2em] text-neutral-400 mb-2">Orden</p>
+              <h1 className="font-oswald text-4xl uppercase text-black">#{order.id.slice(0, 8).toUpperCase()}</h1>
+            </div>
+
+            <div
+              className={`border rounded-lg p-6 ${statusConfig.color} ${statusConfig.border}`}
+            >
+              <div className="flex items-center gap-3">
+                <StatusIcon size={32} className={statusConfig.textColor} />
+                <div>
+                  <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-500">Estado</p>
+                  <p className={`font-oswald text-xl uppercase ${statusConfig.textColor}`}>{statusConfig.label}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="border border-neutral-200 rounded p-4">
+              <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-500 mb-1">Fecha</p>
+              <p className="font-oswald text-lg text-neutral-500">{new Date(order.created_at).toLocaleDateString('es-EC')}</p>
+            </div>
+            <div className="border border-neutral-200 rounded p-4">
+              <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-500 mb-1">Total</p>
+              {/* ✅ CORREGIDO: Number primero, toFixed después */}
+              <p className="font-oswald text-lg text-neutral-500">${Number(order.total_amount).toFixed(2)}</p>
+            </div>
+            <div className="border border-neutral-200 rounded p-4">
+              <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-500 mb-1">Seguimiento</p>
+              <p className="font-oswald text-lg text-neutral-500">{order.tracking_number || 'Pendiente'}</p>
+            </div>
+          </div>
+        </motion.div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+          {/* PRODUCTOS Y DIRECCIÓN */}
+          <div className="lg:col-span-2 space-y-12">
+            {/* PRODUCTOS */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="border border-neutral-200 rounded-lg p-8"
+            >
+              <h2 className="font-oswald text-2xl uppercase mb-6 text-black">Productos ({order.items.length})</h2>
+              <div className="space-y-4">
+                {order.items.map((item) => (
+                  <div key={item.id} className="flex gap-4 pb-4 border-b border-neutral-100 last:border-0">
+                    <div className="w-20 h-20 bg-neutral-100 rounded-sm overflow-hidden flex-shrink-0">
+                      <img
+                        src={item.product.images_urls?.[0] || '/placeholder.jpg'}
+                        alt={item.product.name}
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="flex-grow">
+                      <h3 className="font-oswald text-sm uppercase">{item.product.name}</h3>
+                      <p className="font-roboto text-xs text-neutral-500">{item.product.brand}</p>
+                      {/* ✅ CORREGIDO: Cálculo unitario */}
+                      <p className="font-roboto text-xs text-neutral-400 mt-2">
+                        ${Number(item.price_at_moment).toFixed(2)} × {item.quantity}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      {/* ✅ CORREGIDO: Cálculo total por ítem */}
+                      <p className="font-oswald font-bold">${(Number(item.price_at_moment) * item.quantity).toFixed(2)}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+
+            {/* DIRECCIÓN DE ENVÍO */}
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.2 }}
+              className="border border-neutral-200 rounded-lg p-8"
+            >
+              <h2 className="font-oswald text-2xl uppercase mb-6 text-black">Dirección de Envío</h2>
+              <div className="space-y-3">
+                <div>
+                  <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-500">Nombre</p>
+                  <p className="font-oswald text-lg text-neutral-500">{order.shipping_address_snapshot.full_name}</p>
+                </div>
+                <div>
+                  <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-500">Dirección</p>
+                  <p className="font-oswald text-lg text-neutral-500">{order.shipping_address_snapshot.street_address}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-500">Provincia</p>
+                    <p className="font-oswald text-neutral-500">{order.shipping_address_snapshot.province}</p>
+                  </div>
+                  <div>
+                    <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-500">Ciudad</p>
+                    <p className="font-oswald text-neutral-500">{order.shipping_address_snapshot.city}</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-500">Email</p>
+                    <p className="font-oswald text-neutral-500">{order.shipping_address_snapshot.email}</p>
+                  </div>
+                  <div>
+                    <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-500">Teléfono</p>
+                    <p className="font-oswald text-neutral-500">{order.shipping_address_snapshot.phone}</p>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+
+            {/* FORMULARIO DE PAGO (Si está pendiente) */}
+            {showPaymentForm && (
+              <PaymentForm orderId={order.id} token={token!} total={Number(order.total_amount)} onSuccess={() => {
+                setShowPaymentForm(false);
+                // window.location.reload();
+              }} />
+            )}
+          </div>
+
+          {/* RESUMEN Y DATOS BANCARIOS */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.3 }}
+            className="space-y-8"
+          >
+            {/* RESUMEN FINANCIERO */}
+            <div className="border border-neutral-200 rounded-lg p-8 bg-neutral-50/50 h-fit">
+              <h3 className="font-oswald text-xl uppercase mb-6 pb-4 border-b border-neutral-200 text-black">Resumen</h3>
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between font-roboto">
+                  <span className="text-neutral-600">Subtotal</span>
+                  {/* ✅ CORREGIDO */}
+                  <span className="text-neutral-500">${Number(order.subtotal).toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between font-roboto">
+                  <span className="text-neutral-600">Envío</span>
+                  {/* ✅ CORREGIDO */}
+                  <span className="text-green-600 font-bold">${Number(order.shipping_cost).toFixed(2)}</span>
+                </div>
+                <div className="border-t border-neutral-200 pt-3 mt-3 flex justify-between font-oswald text-lg">
+                  <span>Total</span>
+                  {/* ✅ CORREGIDO */}
+                  <span>${Number(order.total_amount).toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+
+            {/* DATOS BANCARIOS (si está pendiente de pago) */}
+            {order.status === 'PENDING_PAYMENT' && (
+              <div className="border-2 border-yellow-300 rounded-lg p-6 bg-yellow-50">
+                <h3 className="font-oswald text-lg uppercase mb-4 text-yellow-800">Datos para Transferencia</h3>
+                <div className="space-y-3 font-roboto text-sm">
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest text-yellow-700">Banco</p>
+                    <p className="font-bold text-yellow-900">{BANK_INFO.bank}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest text-yellow-700">Tipo de Cuenta</p>
+                    <p className="font-bold text-yellow-900">{BANK_INFO.accountType}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest text-yellow-700">Número de Cuenta</p>
+                    <p className="font-bold text-yellow-900 font-mono">{BANK_INFO.account}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest text-yellow-700">Titular</p>
+                    <p className="font-bold text-yellow-900">{BANK_INFO.holder}</p>
+                  </div>
+                  <div>
+                    <p className="text-[10px] uppercase tracking-widest text-yellow-700">Cédula</p>
+                    <p className="font-bold text-yellow-900 font-mono">{BANK_INFO.id}</p>
+                  </div>
+                  <div className="bg-white rounded p-3 mt-4">
+                    <p className="text-[10px] uppercase tracking-widest text-yellow-700">Monto</p>
+                    {/* ✅ CORREGIDO */}
+                    <p className="font-oswald text-2xl text-yellow-900">${Number(order.total_amount).toFixed(2)}</p>
+                  </div>
+                </div>
+
+                <div className="mt-6 p-4 bg-white border border-yellow-200 rounded">
+                  <p className="font-roboto text-[11px] text-yellow-800 leading-relaxed">
+                    <strong>⚠️ Importante:</strong> Realiza la transferencia y luego sube el comprobante. Si no subes el comprobante ahora, podrás hacerlo después desde tu perfil en "Mis Órdenes".
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* PASOS */}
+            {order.status === 'PENDING_PAYMENT' && (
+              <div className="border border-neutral-200 rounded-lg p-6">
+                <h3 className="font-oswald text-lg uppercase mb-4">Pasos</h3>
+                <ol className="space-y-3 font-roboto text-sm">
+                  <li className="flex gap-3">
+                    <span className="flex-shrink-0 w-6 h-6 bg-black text-white rounded-full flex items-center justify-center text-xs font-bold">1</span>
+                    <span>Realiza la transferencia bancaria</span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="flex-shrink-0 w-6 h-6 bg-black text-white rounded-full flex items-center justify-center text-xs font-bold">2</span>
+                    <span>Captura o descarga el comprobante</span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="flex-shrink-0 w-6 h-6 bg-black text-white rounded-full flex items-center justify-center text-xs font-bold">3</span>
+                    <span>Sube el comprobante abajo</span>
+                  </li>
+                  <li className="flex gap-3">
+                    <span className="flex-shrink-0 w-6 h-6 bg-black text-white rounded-full flex items-center justify-center text-xs font-bold">4</span>
+                    <span>Espera la confirmación del admin</span>
+                  </li>
+                </ol>
+              </div>
+            )}
+          </motion.div>
+        </div>
+      </section>
+
+      <Footer />
+    </main>
+  );
+}
+
+// COMPONENTE DE PAGO
+function PaymentForm({ orderId, token, total, onSuccess }: { orderId: string; token: string; total: number; onSuccess: () => void }) {
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [transactionCode, setTransactionCode] = useState('');
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files?.[0]) {
+      const selectedFile = e.target.files[0];
+      setFile(selectedFile);
+      setPreview(URL.createObjectURL(selectedFile));
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!file || !token) return;
+
+    setLoading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      if (transactionCode) {
+        formData.append('transaction_code', transactionCode);
+      }
+
+      const res = await apiFetch(`/payments/upload-evidence/${orderId}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.message || 'Error al subir comprobante');
+      }
+
+      toast.success('¡Comprobante recibido! Validaremos tu pago en las próximas horas.');
+      onSuccess();
+    } catch (error: any) {
+      toast.error('Error: ' + error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.3 }}
+      className="border-2 border-green-300 rounded-lg p-8 bg-green-50"
+    >
+      <h2 className="font-oswald text-2xl uppercase mb-6 text-green-800">Subir Comprobante</h2>
+
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div>
+          <label className="block font-roboto text-[10px] uppercase tracking-widest text-green-700 mb-3">
+            Referencia o Código de Transacción (Opcional)
+          </label>
+          <input
+            type="text"
+            value={transactionCode}
+            onChange={(e) => setTransactionCode(e.target.value)}
+            placeholder="Ej: TRF2024001234"
+            className="w-full border border-green-300 px-4 py-3 rounded font-roboto text-sm focus:outline-none focus:border-green-600"
+          />
+        </div>
+
+        <div>
+          <label className="block font-roboto text-[10px] uppercase tracking-widest text-green-700 mb-3">
+            Foto del Comprobante *
+          </label>
+          <input
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="block w-full text-sm
+              file:mr-4 file:py-2 file:px-4
+              file:rounded file:border-0
+              file:text-sm file:font-semibold
+              file:bg-green-600 file:text-white
+              hover:file:bg-green-700"
+            required
+          />
+        </div>
+
+        {preview && (
+          <div>
+            <p className="font-roboto text-[10px] uppercase tracking-widest text-green-700 mb-2">Vista Previa</p>
+            <img src={preview} alt="Comprobante" className="w-full h-64 object-contain bg-white rounded border border-green-200" />
+          </div>
+        )}
+
+        <button
+          type="submit"
+          disabled={!file || loading}
+          className="w-full bg-green-600 text-white py-3 font-oswald text-sm uppercase tracking-wider hover:bg-green-700 disabled:opacity-50 transition"
+        >
+          {loading ? '⏳ Enviando...' : '✓ Enviar Comprobante'}
+        </button>
+      </form>
+    </motion.div>
+  );
+}
