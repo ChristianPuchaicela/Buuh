@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "buuh-frontend",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "shop-buuh-client"],
+      "port": 3002,
+      "autoPort": true
+    }
+  ]
+}
