@@ -94,7 +94,7 @@ export default function ProductDetailPage() {
             <h1 className="font-oswald text-5xl md:text-6xl uppercase leading-none mb-6 text-black tracking-tighter">
               {product.name}
             </h1>
-            <p className="font-oswald text-3xl text-black">
+            <p className="font-oswald text-3xl text-brand">
               ${Number(product.price).toFixed(2)}
             </p>
           </div>
@@ -145,7 +145,7 @@ export default function ProductDetailPage() {
                   setTimeout(() => setAddMessage(null), 2000);
                 }
               }}
-              className="group relative w-full overflow-hidden bg-black text-white py-6 font-black text-xs uppercase tracking-[0.4em] transition-all hover:shadow-2xl disabled:bg-neutral-300 disabled:cursor-not-allowed"
+              className="group relative w-full overflow-hidden bg-brand text-white py-6 font-black text-xs uppercase tracking-[0.4em] transition-all hover:bg-brand-dark hover:shadow-2xl disabled:bg-neutral-300 disabled:cursor-not-allowed"
             >
               <span className="relative z-10 flex items-center justify-center gap-3">
                 <ShoppingBag size={18} />

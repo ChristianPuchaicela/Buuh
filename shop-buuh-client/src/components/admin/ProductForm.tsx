@@ -318,7 +318,7 @@ export default function ProductForm({ initialData }: ProductFormProps) {
 
           <button 
             disabled={loading}
-            className="w-full bg-black text-white py-4 rounded-xl font-black uppercase tracking-[0.2em] hover:bg-neutral-800 transition-all shadow-xl disabled:bg-neutral-400 flex items-center justify-center gap-2"
+            className="w-full bg-brand text-white py-4 rounded-xl font-black uppercase tracking-[0.2em] hover:bg-brand-dark transition-all shadow-xl disabled:bg-neutral-400 flex items-center justify-center gap-2"
           >
              {loading ? 'Procesando...' : (
                <>

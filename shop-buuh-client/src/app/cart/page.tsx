@@ -305,7 +305,7 @@ export default function CartPage() {
               className={`w-full py-4 font-oswald text-sm uppercase tracking-wider transition ${
                 isProcessing || !shippingData || stockWarnings.length > 0
                   ? "bg-neutral-300 text-neutral-600 cursor-not-allowed"
-                  : "bg-black text-white hover:bg-neutral-900"
+                  : "bg-brand text-white hover:bg-brand-dark"
               }`}
             >
               {isProcessing ? "Procesando..." : stockWarnings.length > 0 ? "Corrige el stock" : "Confirmar Compra"}

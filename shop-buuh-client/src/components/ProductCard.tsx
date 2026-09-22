@@ -107,7 +107,7 @@ export default function ProductCard({ product }: { product: any }) {
           {!isOutOfStock && (
             <button
               onClick={handleAddToCart}
-              className="absolute bottom-0 left-0 right-0 bg-black text-white py-2 font-roboto text-xs uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity"
+              className="absolute bottom-0 left-0 right-0 bg-brand text-white py-2 font-roboto text-xs uppercase tracking-wider opacity-0 group-hover:opacity-100 transition-opacity hover:bg-brand-dark"
               title="Agregar al carrito"
             >
               + Carrito
@@ -126,7 +126,7 @@ export default function ProductCard({ product }: { product: any }) {
                 {product.brand}
             </p>
           </div>
-          <p className="font-roboto text-sm font-bold text-neutral-600">
+          <p className="font-roboto text-sm font-bold text-brand">
             ${Number(product.price).toFixed(2)}
           </p>
         </div>

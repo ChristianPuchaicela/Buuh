@@ -116,7 +116,7 @@ export default function LoginPage() {
           <div className="pt-4">
             <button
               disabled={loading}
-              className="group relative w-full bg-black text-white py-5 rounded-2xl font-black text-[10px] uppercase tracking-[0.3em] overflow-hidden transition-all hover:shadow-2xl active:scale-[0.98] disabled:bg-neutral-200"
+              className="group relative w-full bg-brand text-white py-5 rounded-2xl font-black text-[10px] uppercase tracking-[0.3em] overflow-hidden transition-all hover:bg-brand-dark hover:shadow-2xl active:scale-[0.98] disabled:bg-neutral-200"
             >
               <span className="relative z-10 flex items-center justify-center gap-2">
                 {loading ? "Verificando..." : "Entrar"}

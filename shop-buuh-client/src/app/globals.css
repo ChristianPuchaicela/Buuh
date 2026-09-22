@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+@theme {
+  /* Color de marca (#7A0710) — usar SIEMPRE bg-brand/text-brand/border-brand
+     en vez del hex directo, para tener un solo lugar donde cambiarlo. */
+  --color-brand: #7a0710;
+  --color-brand-dark: #5c050c;
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;

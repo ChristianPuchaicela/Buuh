@@ -1,0 +1,83 @@
+name: buuh
+
+# Compose de DESARROLLO: monta el código fuente como volumen y corre los
+# servidores en modo watch/hot-reload (npm run start:dev / next dev).
+# No usa los Dockerfile de producción (esos construyen dist/.next standalone
+# para deploy — ver specs/001-dockerizacion.md y specs/002/003).
+#
+# Uso: docker compose up
+#   - Backend:  http://localhost:3000
+#   - Frontend: http://localhost:3002
+#   - Postgres: localhost:5435 (usuario/clave: postgres/root)
+
+services:
+  db:
+    image: postgres:15
+    container_name: buuh_postgres
+    restart: unless-stopped
+    ports:
+      - "5435:5432"
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: root
+      POSTGRES_DB: buuh_db
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    image: node:22-alpine
+    container_name: buuh_backend_dev
+    working_dir: /app
+    command: sh -c "npm install && npm run start:dev"
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file:
+      - ./buuh-backend/.env
+    environment:
+      # Dentro de la red de Docker el host de la DB es el nombre del servicio,
+      # no localhost, y el puerto es el interno del contenedor (5432), no el
+      # publicado al host (5435). Estas dos claves pisan lo que traiga el .env.
+      DB_HOST: db
+      DB_PORT: "5432"
+      NODE_ENV: development
+    volumes:
+      - ./buuh-backend:/app
+      - buuh_backend_node_modules:/app/node_modules
+
+  frontend:
+    image: node:22-alpine
+    container_name: buuh_frontend_dev
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- -p 3002"
+    ports:
+      - "3002:3002"
+    depends_on:
+      - backend
+    environment:
+      # Esta URL la usa el navegador del host, no otro contenedor — por eso
+      # es localhost:3000 (el puerto publicado), no http://backend:3000.
+      NEXT_PUBLIC_API_URL: http://localhost:3000
+    volumes:
+      - ./shop-buuh-client:/app
+      - buuh_frontend_node_modules:/app/node_modules
+      # CRÍTICO: .next tiene que quedar FUERA del bind mount. Si el caché de
+      # build de Next.js vive dentro de la carpeta que el watcher vigila,
+      # cada escritura del propio Next.js dispara otro Fast Refresh, que
+      # vuelve a escribir en .next, que dispara otro Fast Refresh... — bucle
+      # infinito de "rebuilding" que congela la pestaña (visto en vivo: 234
+      # mensajes de consola en menos de un minuto, uno por segundo).
+      - buuh_frontend_next_cache:/app/.next
+
+volumes:
+  postgres_data:
+  buuh_backend_node_modules:
+  buuh_frontend_node_modules:
+  buuh_frontend_next_cache:

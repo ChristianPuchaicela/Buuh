@@ -85,9 +85,9 @@ export default function Navbar() {
         {/* DESKTOP MENU */}
         <div className="hidden md:flex gap-10 font-roboto text-[11px] font-bold tracking-[0.2em] uppercase text-neutral-500">
           {filteredMenu.filter(i => i.name !== 'Home').map((item) => (
-            <Link key={item.name} href={item.href} className="hover:text-black transition-colors relative group">
+            <Link key={item.name} href={item.href} className="hover:text-brand transition-colors relative group">
               {item.name}
-              <span className="absolute -bottom-1 left-0 w-0 h-[1px] bg-black transition-all duration-300 group-hover:w-full"></span>
+              <span className="absolute -bottom-1 left-0 w-0 h-[1px] bg-brand transition-all duration-300 group-hover:w-full"></span>
             </Link>
           ))}
         </div>
@@ -97,7 +97,7 @@ export default function Navbar() {
           <Link href="/cart" className="relative group">
             <ShoppingBag size={20} strokeWidth={1.5} className="text-neutral-800 group-hover:scale-110 transition-transform" />
             {cartCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-black text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
+              <span className="absolute -top-1 -right-1 bg-brand text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
                 {cartCount}
               </span>
             )}

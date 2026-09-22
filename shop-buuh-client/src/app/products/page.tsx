@@ -77,14 +77,14 @@ export default function CatalogPage() {
                   key={cat.value}
                   onClick={() => setGenderFilter(cat.value)}
                   className={`relative font-roboto text-[10px] font-black uppercase tracking-[0.2em] transition-colors ${
-                    genderFilter === cat.value ? "text-black" : "text-neutral-300 hover:text-neutral-500"
+                    genderFilter === cat.value ? "text-brand" : "text-neutral-300 hover:text-neutral-500"
                   }`}
                 >
                   {cat.label}
                   {genderFilter === cat.value && (
                     <motion.div
                       layoutId="activeFilter"
-                      className="absolute -bottom-[9px] left-0 w-full h-[2px] bg-black"
+                      className="absolute -bottom-[9px] left-0 w-full h-[2px] bg-brand"
                     />
                   )}
                 </button>

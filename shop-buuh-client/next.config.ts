@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   /* config options here */
   reactCompiler: true,
+  // Build standalone para Docker (spec 001): copia solo lo necesario para
+  // correr con `node server.js`, sin necesitar node_modules completo en la imagen final.
+  output: "standalone",
 
   async headers() {
     // CSP conservadora: 'unsafe-inline' en script/style se mantiene porque
