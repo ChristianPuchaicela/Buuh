@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import Navbar from '@/components/Navbar';
 import FeaturedSection, { type LoadStatus } from '@/components/FeaturedSection';
-import Footer from '@/components/Footer';
+import StorySection from '@/components/StorySection';
 import { apiJson } from '@/lib/api';
 import type { Product } from '@/types/product';
 
@@ -37,8 +36,7 @@ export default function HomePage() {
   };
 
   return (
-    <main className="bg-white">
-      <Navbar />
+    <div className="bg-white">
 
       {/* --- HERO SECTION --- */}
       <section className="relative h-screen w-full flex flex-col justify-center px-6 md:px-12 overflow-hidden pt-20">
@@ -87,9 +85,9 @@ export default function HomePage() {
       {/* --- SECCIONES ADICIONALES (FUERA DEL HERO) --- */}
       <div className="relative z-20 bg-white">
         <FeaturedSection products={products} status={status} onRetry={retry} />
+        <StorySection />
       </div>
 
-      <Footer />
-    </main>
+    </div>
   );
 }

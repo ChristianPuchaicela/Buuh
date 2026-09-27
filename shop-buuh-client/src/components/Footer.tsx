@@ -20,6 +20,7 @@ export default function Footer() {
         <div className="flex flex-col gap-5">
             <h2 className="font-oswald text-[11px] uppercase tracking-[0.3em] text-neutral-400 mb-2 font-bold">Explorar</h2>
             <Link href="/products" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Novedades</Link>
+            <Link href="/#historia" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Nuestra Historia</Link>
             <Link href="/products?category=mujer" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Catálogo Mujer</Link>
             <Link href="/products?category=hombre" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Catálogo Hombre</Link>
         </div>
@@ -45,13 +46,13 @@ export default function Footer() {
                     aria-label="Correo electrónico para el newsletter"
                     className="bg-transparent border-none outline-none text-[10px] font-roboto tracking-[0.2em] w-full placeholder:text-neutral-700 uppercase"
                 />
-                <button type="submit" aria-label="Suscribirse al newsletter" className="text-neutral-500 hover:text-white transition-colors">
-                    <Send size={14} />
+                <button type="submit" aria-label="Suscribirse al newsletter" className="p-2 -m-2 text-neutral-500 hover:text-white transition-colors">
+                    <Send size={14} aria-hidden="true" />
                 </button>
             </form>
             <div className="flex gap-6 mt-2">
-                <a href="https://www.instagram.com/shop.buuh/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="text-neutral-500 hover:text-white transition-colors"><Instagram size={18} /></a>
-                <a href="#" aria-label="Facebook" className="text-neutral-500 hover:text-white transition-colors"><Facebook size={18} /></a>
+                <a href="https://www.instagram.com/shop.buuh/" target="_blank" rel="noopener noreferrer" aria-label="Instagram de Buuh (se abre en otra pestaña)" className="p-1.5 -m-1.5 text-neutral-500 hover:text-white transition-colors"><Instagram size={18} aria-hidden="true" /></a>
+                <a href="#" aria-label="Facebook" className="p-1.5 -m-1.5 text-neutral-500 hover:text-white transition-colors"><Facebook size={18} aria-hidden="true" /></a>
             </div>
         </div>
       </div>

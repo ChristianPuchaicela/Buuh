@@ -1,8 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
 import ProductCard from '@/components/ProductCard';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
@@ -72,8 +70,7 @@ export default function CatalogPage() {
   };
 
   return (
-    <main className="bg-white min-h-screen">
-      <Navbar />
+    <div className="bg-white">
 
       <section className="pt-32 pb-20 px-6 md:px-12">
         <div className="flex flex-col md:flex-row justify-between items-end mb-16 gap-8">
@@ -181,7 +178,6 @@ export default function CatalogPage() {
         )}
       </section>
 
-      <Footer />
-    </main>
+    </div>
   );
 }

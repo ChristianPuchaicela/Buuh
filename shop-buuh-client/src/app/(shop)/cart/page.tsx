@@ -8,8 +8,6 @@ import { motion } from "framer-motion";
 import { useCartStore } from "@/store/cart.store";
 import { toast } from "@/store/toast.store";
 import ShippingForm from "@/components/ShippingForm";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 import RequireAuth from "@/components/RequireAuth";
 import { apiFetch, apiJson, errorMessage } from "@/lib/api";
 import type { ShippingAddress } from "@/types/order";
@@ -147,8 +145,7 @@ function CartContent() {
 
   if (items.length === 0) {
     return (
-      <main className="min-h-screen bg-white flex flex-col justify-between">
-        <Navbar />
+      <div className="flex-grow flex flex-col">
         <div className="flex flex-col items-center justify-center flex-grow pt-24 pb-16">
           <h1 className="font-oswald text-3xl uppercase mb-4">Tu Carrito está Vacío</h1>
           <Link
@@ -158,14 +155,12 @@ function CartContent() {
             Volver a la Tienda
           </Link>
         </div>
-        <Footer />
-      </main>
+      </div>
     );
   }
 
   return (
-    <main className="min-h-screen bg-white flex flex-col justify-between">
-      <Navbar />
+    <div className="flex-grow flex flex-col">
 
       <section className="pt-24 pb-20 px-6 md:px-12 max-w-7xl mx-auto w-full flex-grow">
         <motion.h1
@@ -319,7 +314,6 @@ function CartContent() {
         </div>
       </section>
 
-      <Footer />
-    </main>
+    </div>
   );
 }

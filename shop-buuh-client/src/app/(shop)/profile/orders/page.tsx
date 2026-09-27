@@ -4,8 +4,6 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ChevronRight, Clock, CheckCircle, ShoppingBag } from 'lucide-react';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
 import RequireAuth from '@/components/RequireAuth';
 import ErrorState from '@/components/ErrorState';
 import { apiJson } from '@/lib/api';
@@ -65,8 +63,7 @@ function MyOrders() {
   };
 
   return (
-    <main className="min-h-screen bg-white flex flex-col justify-between">
-      <Navbar />
+    <div className="flex-grow flex flex-col">
 
       <section className="pt-24 pb-20 px-6 md:px-12 max-w-5xl mx-auto w-full flex-grow">
         <h1 className="font-oswald text-4xl uppercase mb-3">Mis Órdenes</h1>
@@ -194,7 +191,6 @@ function MyOrders() {
         )}
       </section>
 
-      <Footer />
-    </main>
+    </div>
   );
 }

@@ -3,8 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { toast } from '@/store/toast.store';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
 import { motion } from 'framer-motion';
 import { Clock, CheckCircle, AlertCircle, Upload } from 'lucide-react';
 import Link from 'next/link';
@@ -114,20 +112,17 @@ function OrderDetail() {
 
   if (status === 'loading') {
     return (
-      <main className="min-h-screen bg-white flex flex-col justify-between">
-        <Navbar />
+      <div className="flex-grow flex flex-col">
         <div className="flex justify-center items-center flex-grow">
           <p role="status" className="font-roboto text-sm text-neutral-500 uppercase tracking-widest">Cargando...</p>
         </div>
-        <Footer />
-      </main>
+      </div>
     );
   }
 
   if (status === 'error') {
     return (
-      <main className="min-h-screen bg-white flex flex-col justify-between">
-        <Navbar />
+      <div className="flex-grow flex flex-col">
         <div className="flex-grow flex items-center justify-center px-6 pt-24 pb-16">
           <ErrorState
             message="No pudimos cargar esta orden."
@@ -137,23 +132,20 @@ function OrderDetail() {
             }}
           />
         </div>
-        <Footer />
-      </main>
+      </div>
     );
   }
 
   if (status === 'not_found' || !order) {
     return (
-      <main className="min-h-screen bg-white flex flex-col justify-between">
-        <Navbar />
+      <div className="flex-grow flex flex-col">
         <div className="flex flex-col justify-center items-center flex-grow gap-4">
           <h1 className="font-roboto text-sm text-neutral-500 uppercase tracking-widest">Orden no encontrada</h1>
           <Link href="/profile/orders" className="bg-black text-white px-6 py-2 font-oswald text-sm uppercase">
             Volver a Órdenes
           </Link>
         </div>
-        <Footer />
-      </main>
+      </div>
     );
   }
 
@@ -161,8 +153,7 @@ function OrderDetail() {
   const StatusIcon = statusConfig.icon;
 
   return (
-    <main className="min-h-screen bg-white flex flex-col justify-between">
-      <Navbar />
+    <div className="flex-grow flex flex-col">
 
       <section className="pt-24 pb-20 px-6 md:px-12 max-w-6xl mx-auto w-full flex-grow">
         {/* ENCABEZADO */}
@@ -353,7 +344,7 @@ function OrderDetail() {
 
                 <div className="mt-6 p-4 bg-white border border-yellow-200 rounded">
                   <p className="font-roboto text-[11px] text-yellow-800 leading-relaxed">
-                    <strong>⚠️ Importante:</strong> Realiza la transferencia y luego sube el comprobante. Si no subes el comprobante ahora, podrás hacerlo después desde tu perfil en &ldquo;Mis Órdenes&rdquo;.
+                    <strong>Importante:</strong> Realiza la transferencia y luego sube el comprobante. Si no subes el comprobante ahora, podrás hacerlo después desde tu perfil en &ldquo;Mis Órdenes&rdquo;.
                   </p>
                 </div>
               </div>
@@ -387,8 +378,7 @@ function OrderDetail() {
         </div>
       </section>
 
-      <Footer />
-    </main>
+    </div>
   );
 }
 
@@ -450,10 +440,11 @@ function PaymentForm({ orderId, onSuccess }: { orderId: string; onSuccess: () =>
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
-          <label className="block font-roboto text-[10px] uppercase tracking-widest text-green-700 mb-3">
+          <label htmlFor="inline-transaction-code" className="block font-roboto text-[10px] uppercase tracking-widest text-green-700 mb-3">
             Referencia o Código de Transacción (Opcional)
           </label>
           <input
+            id="inline-transaction-code"
             type="text"
             value={transactionCode}
             onChange={(e) => setTransactionCode(e.target.value)}
@@ -463,10 +454,11 @@ function PaymentForm({ orderId, onSuccess }: { orderId: string; onSuccess: () =>
         </div>
 
         <div>
-          <label className="block font-roboto text-[10px] uppercase tracking-widest text-green-700 mb-3">
+          <label htmlFor="inline-proof-file" className="block font-roboto text-[10px] uppercase tracking-widest text-green-700 mb-3">
             Foto del Comprobante *
           </label>
           <input
+            id="inline-proof-file"
             type="file"
             accept="image/*"
             onChange={handleFileChange}
@@ -492,7 +484,7 @@ function PaymentForm({ orderId, onSuccess }: { orderId: string; onSuccess: () =>
           disabled={!file || loading}
           className="w-full bg-green-600 text-white py-3 font-oswald text-sm uppercase tracking-wider hover:bg-green-700 disabled:opacity-50 transition"
         >
-          {loading ? '⏳ Enviando...' : '✓ Enviar Comprobante'}
+          {loading ? 'Enviando...' : 'Enviar Comprobante'}
         </button>
       </form>
     </motion.div>

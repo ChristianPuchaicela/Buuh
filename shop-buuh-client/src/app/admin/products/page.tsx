@@ -58,7 +58,7 @@ export default function AdminProductsList() {
   }
 
   return (
-    <main className="min-h-screen bg-neutral-50 p-6 md:p-10">
+    <div className="min-h-screen bg-neutral-50 p-6 md:p-10">
       <div className="max-w-6xl mx-auto">
         
         {/* HEADER */}
@@ -156,6 +156,6 @@ export default function AdminProductsList() {
           </div>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

@@ -5,8 +5,6 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowLeft, Heart } from 'lucide-react';
 import { useWishlistStore } from '@/store/wishlist.store';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
 import ProductCard from '@/components/ProductCard';
 import RequireAuth from '@/components/RequireAuth';
 
@@ -27,8 +25,7 @@ function Wishlist() {
   }, [fetchWishlist]);
 
   return (
-    <main className="min-h-screen bg-white flex flex-col justify-between">
-      <Navbar />
+    <div className="flex-grow flex flex-col">
 
       <section className="pt-32 pb-20 px-6 md:px-12 max-w-7xl mx-auto w-full flex-grow">
         {/* --- HEADER --- */}
@@ -82,7 +79,6 @@ function Wishlist() {
         )}
       </section>
 
-      <Footer />
-    </main>
+    </div>
   );
 }

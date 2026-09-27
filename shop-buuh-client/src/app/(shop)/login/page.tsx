@@ -6,7 +6,6 @@ import Link from "next/link";
 import { useAuthStore } from "@/store/auth.store";
 import { motion } from "framer-motion";
 import { ArrowRight, Lock, Mail } from "lucide-react";
-import Navbar from "@/components/Navbar";
 import { apiJson, errorMessage } from "@/lib/api";
 import { safeReturnUrl } from "@/lib/safe-return-url";
 
@@ -158,18 +157,13 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <main className="min-h-screen bg-white flex flex-col items-center justify-center px-6">
-      <Navbar />
+    <div className="flex-grow flex flex-col items-center justify-center px-6 pt-32 pb-20">
 
       {/* useSearchParams necesita un límite de Suspense para el prerender */}
       <Suspense fallback={null}>
         <LoginForm />
       </Suspense>
 
-      {/* --- DECORACIÓN --- */}
-      <div className="fixed bottom-10 text-[9px] font-roboto tracking-[0.5em] text-neutral-500 uppercase pointer-events-none">
-        Buuh Sostenibilidad © 2025
-      </div>
-    </main>
+    </div>
   );
 }

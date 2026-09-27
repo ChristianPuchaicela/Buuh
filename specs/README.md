@@ -49,7 +49,7 @@ Draft → Aprobada → En progreso → Implementada
 | [009](./009-pagos-con-deuna.md) | Pagos con Deuna (QR dinámico con confirmación automática) | Aprobada — canal (D1) pendiente del alta comercial | ambos |
 | [010](./010-checkout-y-sesion.md) | Checkout y sesión robustos | Implementada (verificación manual; tests pendientes de 005) | frontend |
 | [011](./011-tipografia-y-producto-en-movil.md) | Tipografía de marca y tarjeta de producto usable en móvil | Aprobada | frontend |
-| [012](./012-accesibilidad-teclado-y-dialogos.md) | Accesibilidad: teclado, diálogos y landmarks | Aprobada | frontend |
+| [012](./012-accesibilidad-teclado-y-dialogos.md) | Accesibilidad: teclado, diálogos y landmarks | Implementada (verificación manual; reduced-motion sin verificar en navegador; tests pendientes de 005) | frontend |
 
 ### Diferido (sin spec todavía, a propósito)
 

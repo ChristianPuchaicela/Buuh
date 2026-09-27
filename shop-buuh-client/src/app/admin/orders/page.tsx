@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from '@/store/toast.store';
 import { apiFetch, apiJson } from '@/lib/api';
 import ErrorState from '@/components/ErrorState';
 import type { Order, OrderStatus } from '@/types/order';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useDialog } from '@/lib/use-dialog';
+import { motion } from 'framer-motion';
 import {
   Truck,
   X,
@@ -15,7 +16,10 @@ import {
   Package,
   User,
   Calendar,
-  ArrowRight
+  ArrowRight,
+  CheckCircle,
+  AlertTriangle,
+  ClipboardList,
 } from 'lucide-react';
 
 // --- COMPONENTE MODAL (Responsive Mejorado) ---
@@ -31,6 +35,9 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
   onStatusChange,
 }) => {
   const [loading, setLoading] = useState(false);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // Foco atrapado, Escape para cerrar y foco de vuelta a la tarjeta (spec 012).
+  useDialog({ open: true, containerRef: dialogRef, onClose });
   const [trackingInput, setTrackingInput] = useState('');
 
   const getStatusColor = (status: string) => {
@@ -98,7 +105,7 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
   };
 
   return (
-    <AnimatePresence>
+    <>
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
@@ -111,8 +118,13 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
           animate={{ y: 0 }}
           exit={{ y: '100%' }}
           transition={{ type: 'spring', damping: 25, stiffness: 300 }}
+          ref={dialogRef}
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Orden #${order.id.slice(0, 8).toUpperCase()}`}
+          tabIndex={-1}
           onClick={(e) => e.stopPropagation()}
-          className="bg-white rounded-t-2xl sm:rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto flex flex-col"
+          className="outline-none bg-white rounded-t-2xl sm:rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto flex flex-col"
         >
           {/* HEADER RESPONSIVE */}
           <div className="sticky top-0 bg-neutral-900 text-white p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b z-10">
@@ -130,10 +142,12 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
                 {getStatusLabel(order.status)}
               </div>
               <button
+                type="button"
                 onClick={onClose}
+                aria-label="Cerrar detalle de la orden"
                 className="bg-white/10 hover:bg-white/20 p-2 rounded-full transition"
               >
-                <X size={20} />
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
           </div>
@@ -328,7 +342,7 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
                       disabled={loading}
                       className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white py-4 sm:py-3 font-oswald uppercase rounded-xl sm:rounded text-sm sm:text-base shadow-lg sm:shadow-none transition"
                     >
-                      ✅ Aprobar Pago
+                      <CheckCircle size={18} className="inline -mt-0.5 mr-2" aria-hidden="true" />Aprobar Pago
                     </button>
                   </div>
                 )}
@@ -338,6 +352,7 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
                     <input
                       type="text"
                       placeholder="Número de rastreo (ej: EC123456789)"
+                      aria-label="Número de rastreo"
                       value={trackingInput}
                       onChange={(e) => setTrackingInput(e.target.value)}
                       className="w-full border border-orange-300 px-4 py-3 rounded font-roboto text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
@@ -358,7 +373,7 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
           </div>
         </motion.div>
       </motion.div>
-    </AnimatePresence>
+    </>
   );
 };
 
@@ -490,7 +505,7 @@ export default function AdminOrdersPage() {
   const otherOrders = orders.filter((o) => !['VERIFYING_PAYMENT', 'PAID'].includes(o.status));
 
   return (
-    <main className="min-h-screen bg-neutral-50 pb-20">
+    <div className="min-h-screen bg-neutral-50 pb-20">
       <div className="max-w-7xl mx-auto px-4 py-8 md:p-12">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -523,7 +538,7 @@ export default function AdminOrdersPage() {
             className="mb-8"
           >
             <h2 className="font-oswald text-lg md:text-2xl uppercase mb-4 text-orange-700 flex items-center gap-2">
-              ⚠️ Requieren Atención <span className="text-xs bg-orange-200 px-2 py-0.5 rounded-full text-orange-800">{urgentOrders.length}</span>
+              <AlertTriangle size={20} aria-hidden="true" /> Requieren Atención <span className="text-xs bg-orange-200 px-2 py-0.5 rounded-full text-orange-800">{urgentOrders.length}</span>
             </h2>
             <div className="space-y-3">
               {urgentOrders.map((order) => (
@@ -542,7 +557,7 @@ export default function AdminOrdersPage() {
             className="mb-8"
           >
             <h2 className="font-oswald text-lg md:text-2xl uppercase mb-4 text-blue-700 flex items-center gap-2">
-              📦 Listas para Envío <span className="text-xs bg-blue-200 px-2 py-0.5 rounded-full text-blue-800">{paidOrders.length}</span>
+              <Package size={20} aria-hidden="true" /> Listas para Envío <span className="text-xs bg-blue-200 px-2 py-0.5 rounded-full text-blue-800">{paidOrders.length}</span>
             </h2>
             <div className="space-y-3">
               {paidOrders.map((order) => (
@@ -559,8 +574,8 @@ export default function AdminOrdersPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
           >
-            <h2 className="font-oswald text-lg md:text-2xl uppercase mb-4 text-neutral-700">
-              📋 Historial
+            <h2 className="font-oswald text-lg md:text-2xl uppercase mb-4 text-neutral-700 flex items-center gap-2">
+              <ClipboardList size={20} aria-hidden="true" /> Historial
             </h2>
             <div className="space-y-3">
               {otherOrders.map((order) => (
@@ -579,6 +594,6 @@ export default function AdminOrdersPage() {
           onStatusChange={reload}
         />
       )}
-    </main>
+    </div>
   );
 }

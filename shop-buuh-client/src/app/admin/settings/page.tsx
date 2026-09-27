@@ -16,7 +16,7 @@ export default function AdminSettingsPage() {
   }, [token, user, router]);
 
   return (
-    <main className="p-6 md:p-12">
+    <div className="p-6 md:p-12">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="font-oswald text-4xl uppercase mb-3">Configuración</h1>
         <p className="font-roboto text-sm text-neutral-600 uppercase tracking-widest mb-12">
@@ -111,6 +111,6 @@ export default function AdminSettingsPage() {
           </motion.div>
         </div>
       </motion.div>
-    </main>
+    </div>
   );
 }

@@ -43,9 +43,9 @@ export default function EditProductPage() {
   }
 
   return (
-    <main className="min-h-screen bg-neutral-50 p-4 md:p-10">
+    <div className="min-h-screen bg-neutral-50 p-4 md:p-10">
       {/* Si hay producto, mostramos el formulario en modo EDICIÓN */}
       {product && <ProductForm initialData={product} />}
-    </main>
+    </div>
   );
 }

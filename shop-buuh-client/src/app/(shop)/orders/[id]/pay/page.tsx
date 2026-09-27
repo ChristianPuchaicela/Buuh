@@ -4,8 +4,6 @@ import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import RequireAuth from '@/components/RequireAuth';
 import { toast } from '@/store/toast.store';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
 import { motion } from 'framer-motion';
 import { ArrowLeft, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
@@ -90,8 +88,7 @@ function Payment() {
   };
 
   return (
-    <main className="min-h-screen bg-white flex flex-col justify-between">
-      <Navbar />
+    <div className="flex-grow flex flex-col">
 
       <section className="pt-16 pb-20 px-6 md:px-12 max-w-4xl mx-auto w-full flex-grow">
         {/* BREADCRUMB */}
@@ -143,11 +140,12 @@ function Payment() {
                 <form onSubmit={handleSubmit} className="space-y-8">
                   {/* CÓDIGO DE TRANSACCIÓN */}
                   <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>
-                    <label className="block font-oswald text-lg uppercase mb-4">
+                    <label htmlFor="transaction-code" className="block font-oswald text-lg uppercase mb-4">
                       Referencia o Código de Transacción
                       <span className="text-neutral-700 text-xs"> (opcional)</span>
                     </label>
                     <input
+                      id="transaction-code"
                       type="text"
                       value={transactionCode}
                       onChange={(e) => setTransactionCode(e.target.value)}
@@ -165,18 +163,23 @@ function Payment() {
                     animate={{ opacity: 1 }}
                     transition={{ delay: 0.2 }}
                   >
-                    <label className="block font-oswald text-lg uppercase mb-4 text-black">
+                    <p id="comprobante-titulo" className="block font-oswald text-lg uppercase mb-4 text-black">
                       Comprobante de Pago *
-                    </label>
-                    <label className="flex flex-col items-center justify-center border-2 border-dashed border-neutral-300 rounded-lg p-8 cursor-pointer hover:border-black hover:bg-neutral-50 transition">
+                    </p>
+                    {/* El input es sr-only (no `hidden`): sigue siendo enfocable con Tab y
+                        el label muestra el foco con focus-within (spec 012). */}
+                    <label className="flex flex-col items-center justify-center border-2 border-dashed border-neutral-300 rounded-lg p-8 cursor-pointer hover:border-black hover:bg-neutral-50 transition focus-within:border-black focus-within:ring-2 focus-within:ring-black focus-within:ring-offset-2">
                       <input
                         type="file"
-                        accept="image/*,.pdf"
+                        accept="image/png,image/jpeg,image/webp,image/gif"
                         onChange={handleFileChange}
-                        className="hidden"
+                        className="sr-only"
+                        aria-labelledby="comprobante-titulo"
+                        aria-describedby="comprobante-ayuda"
                         required
                       />
                       <svg
+                        aria-hidden="true"
                         className="w-12 h-12 text-neutral-500 mb-2"
                         fill="none"
                         stroke="currentColor"
@@ -190,10 +193,10 @@ function Payment() {
                         />
                       </svg>
                       <p className="font-oswald text-sm uppercase text-neutral-700">
-                        Haz clic o arrastra tu comprobante
+                        {file ? 'Cambiar comprobante' : 'Haz clic para elegir tu comprobante'}
                       </p>
-                      <p className="font-roboto text-xs text-neutral-500 mt-1">
-                        PNG, JPG o PDF (Máx. 5MB)
+                      <p id="comprobante-ayuda" className="font-roboto text-xs text-neutral-500 mt-1">
+                        {file ? `Seleccionado: ${file.name}` : 'Imagen PNG, JPG o WEBP (máx. 5MB)'}
                       </p>
                     </label>
                   </motion.div>
@@ -223,7 +226,7 @@ function Payment() {
                     disabled={!file || loading}
                     className="w-full bg-black text-white py-4 font-oswald text-sm uppercase tracking-wider hover:bg-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed transition"
                   >
-                    {loading ? '⏳ Enviando Comprobante...' : '✓ Enviar Comprobante'}
+                    {loading ? 'Enviando Comprobante...' : 'Enviar Comprobante'}
                   </motion.button>
                 </form>
               </div>
@@ -306,7 +309,6 @@ function Payment() {
         )}
       </section>
 
-      <Footer />
-    </main>
+    </div>
   );
 }

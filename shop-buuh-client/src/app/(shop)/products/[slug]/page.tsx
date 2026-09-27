@@ -5,8 +5,6 @@ import { useParams } from "next/navigation";
 import { useAuthStore } from "@/store/auth.store";
 import { Product } from "@/types/product";
 import { useCartStore } from "@/store/cart.store";
-import Navbar from "@/components/Navbar";
-import Footer from "@/components/Footer";
 import { motion } from "framer-motion";
 import { ShoppingBag, ChevronLeft, AlertCircle } from "lucide-react";
 import Link from "next/link";
@@ -43,24 +41,23 @@ export default function ProductDetailPage() {
   }, [slug]);
 
   if (loading) return (
-    <div className="min-h-screen flex items-center justify-center bg-white">
+    <div className="flex-grow flex items-center justify-center py-40">
       <div className="animate-pulse font-oswald text-2xl uppercase tracking-widest">Cargando pieza...</div>
     </div>
   );
 
   if (!product) return (
-    <main className="min-h-screen flex flex-col items-center justify-center bg-white p-10">
+    <div className="flex-grow flex flex-col items-center justify-center p-10 py-40">
       <h1 className="font-oswald text-4xl mb-4">404</h1>
       <p className="font-roboto text-neutral-500 uppercase tracking-widest mb-8">Esta historia ya no está disponible.</p>
       <Link href="/products" className="border border-black px-8 py-3 font-bold text-[10px] uppercase tracking-[0.2em] hover:bg-black hover:text-white transition-all">
         Volver al catálogo
       </Link>
-    </main>
+    </div>
   );
 
   return (
-    <main className="min-h-screen bg-white">
-      <Navbar />
+    <div className="bg-white">
       
       <div className="max-w-7xl mx-auto px-6 py-24 md:py-32 grid grid-cols-1 lg:grid-cols-2 gap-16">
         
@@ -192,7 +189,6 @@ export default function ProductDetailPage() {
         </motion.div>
       </div>
 
-      <Footer />
-    </main>
+    </div>
   );
 }

@@ -92,8 +92,8 @@ export default function FeaturedSection({ products, status, onRetry }: FeaturedS
             En Buuh compramos prendas de segunda mano en excelente estado. Obtén dinero por tu ropa y ayuda al planeta.
           </p>
           <div className="flex flex-wrap gap-4">
-             <span className="bg-neutral-900 border border-neutral-800 px-4 py-2 rounded-full font-roboto text-[9px] uppercase tracking-widest text-neutral-300">✓ Proceso rápido</span>
-             <span className="bg-neutral-900 border border-neutral-800 px-4 py-2 rounded-full font-roboto text-[9px] uppercase tracking-widest text-neutral-300">✓ Pagos justos</span>
+             <span className="bg-neutral-900 border border-neutral-800 px-4 py-2 rounded-full font-roboto text-[9px] uppercase tracking-widest text-neutral-300"><span aria-hidden="true">✓ </span>Proceso rápido</span>
+             <span className="bg-neutral-900 border border-neutral-800 px-4 py-2 rounded-full font-roboto text-[9px] uppercase tracking-widest text-neutral-300"><span aria-hidden="true">✓ </span>Pagos justos</span>
           </div>
         </div>
         

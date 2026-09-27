@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth.store';
 import { toast } from '@/store/toast.store';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
+import type { Gender, Product } from '@/types/product';
 import { motion } from 'framer-motion';
 import { 
   ArrowLeft, Tag, DollarSign, Package, Layers, Users, FileText, 
@@ -12,7 +13,7 @@ import {
 } from 'lucide-react';
 
 interface ProductFormProps {
-  initialData?: any; // Si recibimos esto, estamos en modo EDITAR
+  initialData?: Product; // Si recibimos esto, estamos en modo EDITAR
 }
 
 export default function ProductForm({ initialData }: ProductFormProps) {
@@ -23,7 +24,7 @@ export default function ProductForm({ initialData }: ProductFormProps) {
 
   // Estado de imágenes: Si editamos, usamos las del producto, si no, array vacío
   const [imageUrls, setImageUrls] = useState<string[]>(
-    initialData?.images_urls?.length > 0 ? initialData.images_urls : ['']
+    initialData?.images_urls?.length ? initialData.images_urls : ['']
   );
 
   // Estado del formulario: Rellena datos si estamos editando
@@ -33,7 +34,7 @@ export default function ProductForm({ initialData }: ProductFormProps) {
     stock: initialData?.stock || '',
     brand: initialData?.brand || '',
     size: initialData?.size || 'M',
-    gender: initialData?.gender || 'UNISEX',
+    gender: (initialData?.gender || 'UNISEX') as Gender,
     description: initialData?.description || '',
   });
 
@@ -105,8 +106,8 @@ export default function ProductForm({ initialData }: ProductFormProps) {
       router.push('/products');
       router.refresh(); 
 
-    } catch (err: any) {
-      toast.error('Error: ' + err.message);
+    } catch (err) {
+      toast.error('Error: ' + errorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -114,6 +115,7 @@ export default function ProductForm({ initialData }: ProductFormProps) {
 
   // --- LÓGICA DE ELIMINAR ---
   const handleDelete = async () => {
+    if (!initialData) return;
     if(!window.confirm("¿Estás seguro de ELIMINAR este producto? Esta acción no se puede deshacer.")) return;
 
     setLoading(true);
@@ -128,8 +130,8 @@ export default function ProductForm({ initialData }: ProductFormProps) {
         toast.success("Producto eliminado correctamente");
         router.push('/products');
         router.refresh();
-    } catch (error: any) {
-        toast.error(error.message);
+    } catch (error) {
+        toast.error(errorMessage(error, 'No se pudo eliminar'));
         setLoading(false);
     }
   };
@@ -256,31 +258,36 @@ export default function ProductForm({ initialData }: ProductFormProps) {
             </div>
           </div>
 
-          {/* Género */}
-          <div>
-            <label className="flex items-center gap-2 text-xs font-black uppercase text-neutral-500 mb-2">
-              <Users size={14} /> Género
-            </label>
+          {/* Género: radios reales (sr-only, no `hidden`) para que funcionen con
+              teclado —Tab + flechas— y con foco visible (spec 012). */}
+          <fieldset>
+            <legend className="flex items-center gap-2 text-xs font-black uppercase text-neutral-500 mb-2">
+              <Users size={14} aria-hidden="true" /> Género
+            </legend>
             <div className="flex gap-4">
-               {['MASCULINO', 'FEMENINO', 'UNISEX'].map((g) => (
+               {(['MASCULINO', 'FEMENINO', 'UNISEX'] as const).map((g) => (
                  <label key={g} className="flex items-center gap-2 cursor-pointer group">
-                   <div className={`w-4 h-4 rounded-full border-2 flex items-center justify-center ${formData.gender === g ? 'border-black' : 'border-neutral-300'}`}>
-                      {formData.gender === g && <div className="w-2 h-2 bg-black rounded-full" />}
-                   </div>
-                   <input 
-                      type="radio" 
-                      name="gender" 
-                      value={g} 
-                      className="hidden"
-                      onChange={(e) => setFormData({...formData, gender: e.target.value})}
+                   <input
+                      type="radio"
+                      name="gender"
+                      value={g}
+                      checked={formData.gender === g}
+                      className="peer sr-only"
+                      onChange={(e) => setFormData({...formData, gender: e.target.value as Gender})}
                    />
+                   <span
+                     aria-hidden="true"
+                     className={`w-4 h-4 rounded-full border-2 flex items-center justify-center peer-focus-visible:ring-2 peer-focus-visible:ring-black peer-focus-visible:ring-offset-2 ${formData.gender === g ? 'border-black' : 'border-neutral-300'}`}
+                   >
+                      {formData.gender === g && <span className="w-2 h-2 bg-black rounded-full" />}
+                   </span>
                    <span className={`text-xs font-bold ${formData.gender === g ? 'text-black' : 'text-neutral-500 group-hover:text-neutral-600'}`}>
                      {g}
                    </span>
                  </label>
                ))}
             </div>
-          </div>
+          </fieldset>
 
           {/* Descripción */}
           <div>

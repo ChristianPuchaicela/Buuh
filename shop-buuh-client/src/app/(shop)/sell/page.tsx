@@ -1,8 +1,6 @@
 'use client';
 
 import { motion } from 'framer-motion';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
 import { Camera, Send, DollarSign, CheckCircle2, XCircle, ArrowRight } from 'lucide-react';
 
 export default function SellPage() {
@@ -22,8 +20,7 @@ export default function SellPage() {
   };
 
   return (
-    <main className="bg-white min-h-screen">
-      <Navbar />
+    <div className="bg-white">
 
       {/* --- HERO SECTION --- */}
       <section className="pt-40 pb-20 px-6 md:px-12 max-w-7xl mx-auto">
@@ -178,7 +175,6 @@ export default function SellPage() {
         </a>
       </section>
 
-      <Footer />
-    </main>
+    </div>
   );
 }

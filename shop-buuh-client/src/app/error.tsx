@@ -19,8 +19,9 @@ export default function AppError({
   }, [error]);
 
   return (
-    <main className="min-h-screen bg-white flex flex-col justify-between">
+    <div className="min-h-screen bg-white flex flex-col">
       <Navbar />
+      <main id="contenido" tabIndex={-1} className="flex-grow flex flex-col outline-none">
       <div className="flex flex-col items-center justify-center flex-grow gap-6 px-6 pt-24 pb-16 text-center" role="alert">
         <h1 className="font-oswald text-4xl uppercase text-black">Algo salió mal</h1>
         <p className="font-roboto text-sm text-neutral-600 max-w-md">
@@ -42,7 +43,8 @@ export default function AppError({
           </Link>
         </div>
       </div>
+      </main>
       <Footer />
-    </main>
+    </div>
   );
 }

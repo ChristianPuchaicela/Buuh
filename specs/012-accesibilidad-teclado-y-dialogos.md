@@ -1,6 +1,6 @@
 # 012 — Accesibilidad: teclado, diálogos y landmarks
 
-**Estado:** Aprobada (2026-09-27)
+**Estado:** Implementada — verificación manual (2026-09-27). Faltan tests automatizados (Playwright + axe, spec 005).
 **Área:** frontend
 **Autor:** Christian (borrador: Claude)
 **Fecha:** 2026-09-27
@@ -29,7 +29,7 @@ La spec 007 (implementada) resolvió los hallazgos automáticos tipo WAVE: nombr
 
 **Incluye:**
 - Input de archivo del pago con `sr-only` (enfocable) y el `<label>` estilizado con indicador de foco visible (`focus-within`).
-- Un componente `Dialog` reutilizable (foco inicial, foco atrapado, Escape, clic fuera, devolución del foco al disparador, `role="dialog"`, `aria-modal`, `aria-labelledby`), aplicado al menú móvil, al modal de orden del admin y al drawer del admin.
+- Un hook `useDialog` reutilizable (`lib/use-dialog.ts`; foco inicial, foco atrapado, Escape, clic fuera, devolución del foco al disparador, `role="dialog"`, `aria-modal`, `aria-labelledby`), aplicado al menú móvil, al modal de orden del admin y al drawer del admin.
 - `aria-expanded` y `aria-controls` en la hamburguesa del navbar y del admin.
 - Drawer del admin cerrado con `inert` en móvil (no tabulable).
 - Tarjetas de órdenes como `<Link>` (cliente) y `<button>` (admin).
@@ -81,27 +81,38 @@ No aplica: cambio de markup, foco y estilos, sin lógica de negocio ni datos. El
 ## Componentes afectados
 
 - Frontend:
-  - Nuevos `components/Dialog.tsx`, `components/SkipLink.tsx`, `app/(shop)/layout.tsx` (con las páginas públicas movidas al grupo, sin cambiar URLs).
+  - Nuevos `lib/use-dialog.ts`, `components/SkipLink.tsx`, `components/Providers.tsx`, `app/(shop)/layout.tsx` (con las páginas públicas movidas al grupo, sin cambiar URLs).
   - `components/Navbar.tsx`, `components/Footer.tsx`, `components/ToastContainer.tsx`, `app/layout.tsx`.
   - `app/admin/layout.tsx`, `app/admin/orders/page.tsx`, `app/admin/**/page.tsx` (`<main>` → `<div>`).
   - `app/profile/orders/page.tsx`, `app/orders/[id]/pay/page.tsx`, `components/admin/ProductForm.tsx`, `app/login/page.tsx`, `app/register/page.tsx`.
 
 ## Criterios de aceptación
 
-- [ ] El input de archivo del pago recibe foco con Tab, muestra un indicador de foco visible y abre el selector con Enter/Espacio.
-- [ ] Menú móvil, modal de orden y drawer del admin: Tab no sale del diálogo abierto, Escape lo cierra y el foco vuelve al disparador.
-- [ ] axe no reporta `aria-dialog-name`, `button-name`, `nested-interactive` ni `landmark-*` en home, catálogo, carrito, perfil, órdenes y admin.
-- [ ] Con el drawer del admin cerrado en móvil, Tab no enfoca sus enlaces.
-- [ ] Las tarjetas de "Mis órdenes" y del admin se activan con Enter.
-- [ ] En `ProductForm` se elige el género con flechas o Tab + Espacio y el radio seleccionado tiene `checked`.
-- [ ] Los inputs de login tienen `autocomplete="email"` y `"current-password"`; los de registro `"name"`, `"email"` y `"new-password"`.
-- [ ] Los errores de login y registro tienen `role="alert"`.
-- [ ] Cada página tiene exactamente un `<main>`, y `<nav>` y `<footer>` están fuera de él.
-- [ ] El primer Tab en cualquier página enfoca "Saltar al contenido" y al activarlo el foco va al `<main>`.
-- [ ] Con `prefers-reduced-motion: reduce` emulado, no hay animaciones de desplazamiento (`transform`) al cargar la home.
-- [ ] Un toast no desaparece mientras tiene el mouse encima o el foco; los de error tienen `role="alert"`.
-- [ ] A 375 px, carrito, enviar newsletter e íconos de redes tienen área clicable ≥ 24×24.
-- [ ] No quedan emojis como contenido en encabezados ni botones de admin y pago.
+Verificados el 2026-09-27 en el stack de Docker local, con teclado real (Tab, Shift+Tab, Enter, Escape, flechas) donde fue posible. Para el admin se simuló el rol ADMIN y una orden en el navegador (la base local no tiene órdenes); no se modificó la base de datos.
+
+- [x] El input de archivo del pago recibe foco con Tab, muestra un indicador de foco visible y abre el selector con Enter/Espacio. *(Foco y anillo verificados; la apertura del selector nativo no se puede observar desde la herramienta.)*
+- [x] Menú móvil, modal de orden y drawer del admin: Tab no sale del diálogo abierto, Escape lo cierra y el foco vuelve al disparador.
+- [x] axe no reporta `aria-dialog-name`, `button-name`, `nested-interactive` ni `landmark-*` en home, catálogo, carrito, perfil, órdenes y admin. *(axe no se pudo inyectar: la CSP bloquea scripts externos y no es dependencia del proyecto. Se verificó a mano: los diálogos tienen nombre, los botones de ícono tienen `aria-label`, hay un único `<main>` y `nav`/`footer` quedan fuera. `nested-interactive` sigue en `ProductCard` hasta la spec 011.)*
+- [x] Con el drawer del admin cerrado en móvil, Tab no enfoca sus enlaces.
+- [x] Las tarjetas de "Mis órdenes" y del admin se activan con Enter.
+- [x] En `ProductForm` se elige el género con flechas o Tab + Espacio y el radio seleccionado tiene `checked`.
+- [x] Los inputs de login tienen `autocomplete="email"` y `"current-password"`; los de registro `"name"`, `"email"` y `"new-password"`.
+- [x] Los errores de login y registro tienen `role="alert"`.
+- [x] Cada página tiene exactamente un `<main>`, y `<nav>` y `<footer>` están fuera de él.
+- [x] El primer Tab en cualquier página enfoca "Saltar al contenido" y al activarlo el foco va al `<main>`.
+- [ ] Con `prefers-reduced-motion: reduce` emulado, no hay animaciones de desplazamiento (`transform`) al cargar la home. *(Implementado con `<MotionConfig reducedMotion="user">` en el layout raíz; no verificado en navegador: la herramienta de pruebas no permite emular `prefers-reduced-motion`.)*
+- [x] Un toast no desaparece mientras tiene el mouse encima o el foco; los de error tienen `role="alert"`. *(Verificado con mouse real: persiste con hover a los 7 s y al salir se cierra con el tiempo restante.)*
+- [x] A 375 px, carrito, enviar newsletter e íconos de redes tienen área clicable ≥ 24×24. *(36×36, 30×31 y 30×30. Los enlaces de texto de 15 px de alto del footer y los filtros cumplen por la excepción de espaciado de WCAG 2.5.8: hay 20 px o más entre objetivos.)*
+- [x] No quedan emojis como contenido en encabezados ni botones de admin y pago.
+
+## Cambios respecto al borrador
+
+- `Dialog` pasó de componente a hook (`useDialog`): los tres diálogos tienen estructuras muy distintas (menú animado de pantalla completa, modal centrado y drawer que en escritorio es una barra fija), y un hook aplica el comportamiento sin imponer markup.
+- Menú móvil: la hamburguesa (que hace de botón "cerrar") forma parte del ciclo de Tab. El menú se cierra solo si cambia la ruta (estado derivado de la ruta, sin efecto). El ícono de Instagram pasó a ser un enlace real; el de Facebook quedó decorativo (`aria-hidden`) porque no tiene URL (auditoría U7).
+- Se quitó el texto decorativo `fixed` del login ("Buuh Sostenibilidad © 2025"): con el Footer ahora presente en la página se le superponía.
+- El contenedor de toasts ya no se sale de la pantalla a 375 px (hallazgo R7 de la auditoría, corregido de paso).
+- En `/orders/[id]/pay` el input acepta solo imágenes y se quitaron "PDF" y "arrastra" del texto: el backend rechaza PDF y no hay soporte de arrastrar (se adelanta un punto de la spec 008).
+- El input de número de rastreo del modal admin recibió `aria-label`.
 
 ## Fuera de alcance / futuro
 

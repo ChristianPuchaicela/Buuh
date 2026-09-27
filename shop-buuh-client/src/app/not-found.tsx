@@ -10,8 +10,9 @@ export const metadata: Metadata = {
 // 404 de la app (spec 010): responde con status 404 y mantiene la navegación.
 export default function NotFound() {
   return (
-    <main className="min-h-screen bg-white flex flex-col justify-between">
+    <div className="min-h-screen bg-white flex flex-col">
       <Navbar />
+      <main id="contenido" tabIndex={-1} className="flex-grow flex flex-col outline-none">
       <div className="flex flex-col items-center justify-center flex-grow gap-6 px-6 pt-24 pb-16 text-center">
         <p className="font-oswald text-7xl text-black">404</p>
         <h1 className="font-oswald text-3xl uppercase text-black">Esta página no existe</h1>
@@ -33,7 +34,8 @@ export default function NotFound() {
           </Link>
         </div>
       </div>
+      </main>
       <Footer />
-    </main>
+    </div>
   );
 }

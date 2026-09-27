@@ -5,8 +5,6 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Package, LogOut, Heart, Settings, TrendingUp } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
-import Navbar from '@/components/Navbar';
-import Footer from '@/components/Footer';
 import RequireAuth from '@/components/RequireAuth';
 
 export default function ProfilePage() {
@@ -58,8 +56,7 @@ function Profile() {
   ];
 
   return (
-    <main className="min-h-screen bg-white flex flex-col justify-between">
-      <Navbar />
+    <div className="flex-grow flex flex-col">
       
       <section className="pt-32 pb-20 px-6 md:px-12 max-w-7xl mx-auto w-full flex-grow">
         
@@ -158,7 +155,6 @@ function Profile() {
         </motion.div>
       )}
 
-      <Footer />
-    </main>
+    </div>
   );
 }

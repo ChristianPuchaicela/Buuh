@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { User, Mail, Lock, ArrowRight } from 'lucide-react';
-import Navbar from '@/components/Navbar';
 import { toast } from '@/store/toast.store';
 import { apiFetch, errorMessage } from '@/lib/api';
 import { loginUrl } from '@/lib/safe-return-url';
@@ -68,8 +67,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="min-h-screen bg-white flex flex-col items-center justify-center px-6">
-      <Navbar />
+    <div className="flex-grow flex flex-col items-center justify-center px-6 pt-32 pb-20">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -86,9 +84,10 @@ export default function RegisterPage() {
 
         {error && (
           <motion.div 
+            role="alert"
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="bg-red-50 text-red-500 text-[10px] font-bold uppercase tracking-widest p-4 rounded-xl text-center mb-6 border border-red-100"
+            className="bg-red-50 text-red-600 text-[10px] font-bold uppercase tracking-widest p-4 rounded-xl text-center mb-6 border border-red-100"
           >
             {error}
           </motion.div>
@@ -102,6 +101,7 @@ export default function RegisterPage() {
               type="text"
               placeholder="NOMBRE COMPLETO"
               aria-label="Nombre completo"
+              autoComplete="name"
               required
               className="w-full bg-transparent border-b-2 border-neutral-100 py-3 pl-8 text-xs font-roboto tracking-widest outline-none focus:border-black transition-all placeholder:text-neutral-800 text-black"
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -115,6 +115,7 @@ export default function RegisterPage() {
               type="email"
               placeholder="EMAIL"
               aria-label="Correo electrónico"
+              autoComplete="email"
               required
               className="w-full bg-transparent border-b-2 border-neutral-100 py-3 pl-8 text-xs font-roboto tracking-widest outline-none focus:border-black transition-all placeholder:text-neutral-800 text-black"
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -128,6 +129,7 @@ export default function RegisterPage() {
               type="password"
               placeholder="CONTRASEÑA"
               aria-label="Contraseña"
+              autoComplete="new-password"
               required
               minLength={8}
               className="w-full bg-transparent border-b-2 border-neutral-100 py-3 pl-8 text-xs font-roboto tracking-widest outline-none focus:border-black transition-all placeholder:text-neutral-800 text-black"
@@ -145,6 +147,7 @@ export default function RegisterPage() {
               type="password"
               placeholder="CONFIRMAR CONTRASEÑA"
               aria-label="Confirmar contraseña"
+              autoComplete="new-password"
               required
               minLength={8}
               className="w-full bg-transparent border-b-2 border-neutral-100 py-3 pl-8 text-xs font-roboto tracking-widest outline-none focus:border-black transition-all placeholder:text-neutral-800 text-black"
@@ -177,6 +180,6 @@ export default function RegisterPage() {
           </Link>
         </div>
       </motion.div>
-    </main>
+    </div>
   );
 }

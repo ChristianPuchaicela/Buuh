@@ -95,7 +95,7 @@ export default function AdminDashboardPage() {
   }
 
   return (
-    <main className="p-4 md:p-10 max-w-7xl mx-auto">
+    <div className="p-4 md:p-10 max-w-7xl mx-auto">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
         
         {/* ENCABEZADO */}
@@ -218,6 +218,6 @@ export default function AdminDashboardPage() {
         </section>
 
       </motion.div>
-    </main>
+    </div>
   );
 }
