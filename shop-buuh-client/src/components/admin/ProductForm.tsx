@@ -139,8 +139,9 @@ export default function ProductForm({ initialData }: ProductFormProps) {
         {/* HEADER */}
         <div className="flex items-center justify-between mb-6 md:mb-8">
             <div className="flex items-center gap-4">
-                <button 
+                <button
                     onClick={() => router.back()}
+                    aria-label="Volver"
                     className="p-2 bg-white rounded-full border shadow-sm hover:bg-neutral-100 transition"
                 >
                     <ArrowLeft size={20} />
@@ -176,13 +177,14 @@ export default function ProductForm({ initialData }: ProductFormProps) {
         >
           {/* Nombre */}
           <div>
-            <label className="flex items-center gap-2 text-xs font-black uppercase text-neutral-400 mb-2">
+            <label htmlFor="product-name" className="flex items-center gap-2 text-xs font-black uppercase text-neutral-500 mb-2">
               <Tag size={14} /> Nombre del Artículo
             </label>
-            <input 
-              type="text" 
+            <input
+              id="product-name"
+              type="text"
               value={formData.name}
-              className="w-full bg-neutral-50 border-b-2 border-neutral-200 p-3 md:p-4 rounded-t-lg outline-none focus:border-black focus:bg-white transition-colors text-black font-oswald text-lg md:text-xl uppercase" 
+              className="w-full bg-neutral-50 border-b-2 border-neutral-200 p-3 md:p-4 rounded-t-lg outline-none focus:border-black focus:bg-white transition-colors text-black font-oswald text-lg md:text-xl uppercase"
               required
               onChange={(e) => setFormData({...formData, name: e.target.value})} 
             />
@@ -190,12 +192,13 @@ export default function ProductForm({ initialData }: ProductFormProps) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="flex items-center gap-2 text-xs font-black uppercase text-neutral-400 mb-2">
+              <label htmlFor="product-price" className="flex items-center gap-2 text-xs font-black uppercase text-neutral-500 mb-2">
                 <DollarSign size={14} /> Precio ($)
               </label>
-              <input 
-                type="number" 
-                step="0.01" 
+              <input
+                id="product-price"
+                type="number"
+                step="0.01"
                 value={formData.price}
                 className="w-full border-b-2 border-neutral-200 p-3 outline-none focus:border-black text-black font-bold font-oswald text-lg" 
                 required
@@ -203,11 +206,12 @@ export default function ProductForm({ initialData }: ProductFormProps) {
               />
             </div>
             <div>
-              <label className="flex items-center gap-2 text-xs font-black uppercase text-neutral-400 mb-2">
+              <label htmlFor="product-stock" className="flex items-center gap-2 text-xs font-black uppercase text-neutral-500 mb-2">
                 <Package size={14} /> Stock
               </label>
-              <input 
-                type="number" 
+              <input
+                id="product-stock"
+                type="number"
                 value={formData.stock}
                 className="w-full border-b-2 border-neutral-200 p-3 outline-none focus:border-black text-black font-bold font-oswald text-lg" 
                 required
@@ -218,11 +222,12 @@ export default function ProductForm({ initialData }: ProductFormProps) {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <div>
-              <label className="flex items-center gap-2 text-xs font-black uppercase text-neutral-400 mb-2">
+              <label htmlFor="product-brand" className="flex items-center gap-2 text-xs font-black uppercase text-neutral-500 mb-2">
                 <Tag size={14} /> Marca
               </label>
-              <input 
-                type="text" 
+              <input
+                id="product-brand"
+                type="text"
                 value={formData.brand}
                 className="w-full border-b-2 border-neutral-200 p-3 outline-none focus:border-black text-black" 
                 required
@@ -230,11 +235,12 @@ export default function ProductForm({ initialData }: ProductFormProps) {
               />
             </div>
             <div>
-              <label className="flex items-center gap-2 text-xs font-black uppercase text-neutral-400 mb-2">
+              <label htmlFor="product-size" className="flex items-center gap-2 text-xs font-black uppercase text-neutral-500 mb-2">
                 <Layers size={14} /> Talla
               </label>
               <div className="relative">
-                <select 
+                <select
+                  id="product-size"
                   value={formData.size}
                   className="w-full border-b-2 border-neutral-200 p-3 outline-none focus:border-black text-black bg-white appearance-none"
                   onChange={(e) => setFormData({...formData, size: e.target.value})}
@@ -245,14 +251,14 @@ export default function ProductForm({ initialData }: ProductFormProps) {
                   <option value="L">L - Large</option>
                   <option value="XL">XL - Extra Large</option>
                 </select>
-                <div className="absolute right-0 top-4 pointer-events-none text-neutral-400 text-xs">▼</div>
+                <div className="absolute right-0 top-4 pointer-events-none text-neutral-500 text-xs">▼</div>
               </div>
             </div>
           </div>
 
           {/* Género */}
           <div>
-            <label className="flex items-center gap-2 text-xs font-black uppercase text-neutral-400 mb-2">
+            <label className="flex items-center gap-2 text-xs font-black uppercase text-neutral-500 mb-2">
               <Users size={14} /> Género
             </label>
             <div className="flex gap-4">
@@ -268,7 +274,7 @@ export default function ProductForm({ initialData }: ProductFormProps) {
                       className="hidden"
                       onChange={(e) => setFormData({...formData, gender: e.target.value})}
                    />
-                   <span className={`text-xs font-bold ${formData.gender === g ? 'text-black' : 'text-neutral-400 group-hover:text-neutral-600'}`}>
+                   <span className={`text-xs font-bold ${formData.gender === g ? 'text-black' : 'text-neutral-500 group-hover:text-neutral-600'}`}>
                      {g}
                    </span>
                  </label>
@@ -278,11 +284,12 @@ export default function ProductForm({ initialData }: ProductFormProps) {
 
           {/* Descripción */}
           <div>
-            <label className="flex items-center gap-2 text-xs font-black uppercase text-neutral-400 mb-2">
+            <label htmlFor="product-description" className="flex items-center gap-2 text-xs font-black uppercase text-neutral-500 mb-2">
               <FileText size={14} /> Descripción
             </label>
-            <textarea 
-              rows={4} 
+            <textarea
+              id="product-description"
+              rows={4}
               value={formData.description}
               className="w-full bg-neutral-50 border-2 border-neutral-100 rounded-xl p-4 outline-none focus:border-black transition-colors text-black text-sm"
               onChange={(e) => setFormData({...formData, description: e.target.value})} 
@@ -291,26 +298,27 @@ export default function ProductForm({ initialData }: ProductFormProps) {
 
            {/* Imágenes */}
            <div>
-            <label className="flex items-center justify-between text-xs font-black uppercase text-neutral-400 mb-2">
+            <label className="flex items-center justify-between text-xs font-black uppercase text-neutral-500 mb-2">
               <span className="flex items-center gap-2"><ImageIcon size={14} /> Galería</span>
               <button type="button" onClick={addImageField} className="text-black hover:underline flex items-center gap-1"><Plus size={14} /> Agregar</button>
             </label>
             <div className="space-y-3">
               {imageUrls.map((url, index) => (
                 <div key={index} className="flex items-start gap-3">
-                   <input 
-                    type="url" 
-                    value={url} 
+                   <input
+                    type="url"
+                    value={url}
                     placeholder="https://..."
-                    onChange={(e) => handleImageChange(index, e.target.value)} 
-                    className="w-full border-b-2 border-neutral-200 p-3 outline-none focus:border-black text-black text-sm" 
+                    aria-label={`URL de la imagen ${index + 1}`}
+                    onChange={(e) => handleImageChange(index, e.target.value)}
+                    className="w-full border-b-2 border-neutral-200 p-3 outline-none focus:border-black text-black text-sm"
                    />
                    {url && (
                      <div className="w-10 h-10 rounded border overflow-hidden flex-shrink-0 bg-neutral-100">
-                       <img src={url} className="w-full h-full object-cover" />
+                       <img src={url} alt="" className="w-full h-full object-cover" />
                      </div>
                    )}
-                   <button type="button" onClick={() => removeImageField(index)} className="p-3 text-neutral-400 hover:text-red-500"><Trash2 size={18} /></button>
+                   <button type="button" onClick={() => removeImageField(index)} aria-label={`Quitar imagen ${index + 1}`} className="p-3 text-neutral-500 hover:text-red-500"><Trash2 size={18} /></button>
                 </div>
               ))}
             </div>

@@ -147,7 +147,7 @@ export default function OrderDetailPage() {
       <main className="min-h-screen bg-white flex flex-col justify-between">
         <Navbar />
         <div className="flex justify-center items-center flex-grow">
-          <p className="font-roboto text-sm text-neutral-400 uppercase tracking-widest">Cargando...</p>
+          <p className="font-roboto text-sm text-neutral-500 uppercase tracking-widest">Cargando...</p>
         </div>
         <Footer />
       </main>
@@ -159,7 +159,7 @@ export default function OrderDetailPage() {
       <main className="min-h-screen bg-white flex flex-col justify-between">
         <Navbar />
         <div className="flex flex-col justify-center items-center flex-grow gap-4">
-          <p className="font-roboto text-sm text-neutral-400 uppercase tracking-widest">Orden no encontrada</p>
+          <p className="font-roboto text-sm text-neutral-500 uppercase tracking-widest">Orden no encontrada</p>
           <Link href="/profile/orders" className="bg-black text-white px-6 py-2 font-oswald text-sm uppercase">
             Volver a Órdenes
           </Link>
@@ -181,7 +181,7 @@ export default function OrderDetailPage() {
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-12">
           <div className="flex items-center justify-between mb-6 pb-6 border-b border-neutral-200">
             <div>
-              <p className="font-roboto text-[10px] uppercase tracking-[0.2em] text-neutral-400 mb-2">Orden</p>
+              <p className="font-roboto text-[10px] uppercase tracking-[0.2em] text-neutral-500 mb-2">Orden</p>
               <h1 className="font-oswald text-4xl uppercase text-black">#{order.id.slice(0, 8).toUpperCase()}</h1>
             </div>
 
@@ -240,7 +240,7 @@ export default function OrderDetailPage() {
                       <h3 className="font-oswald text-sm uppercase">{item.product.name}</h3>
                       <p className="font-roboto text-xs text-neutral-500">{item.product.brand}</p>
                       {/* ✅ CORREGIDO: Cálculo unitario */}
-                      <p className="font-roboto text-xs text-neutral-400 mt-2">
+                      <p className="font-roboto text-xs text-neutral-500 mt-2">
                         ${Number(item.price_at_moment).toFixed(2)} × {item.quantity}
                       </p>
                     </div>

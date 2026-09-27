@@ -35,7 +35,7 @@ export default function WishlistPage() {
   if (!hasHydrated) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-white">
-        <p className="font-roboto text-xs animate-pulse text-neutral-400 uppercase tracking-widest">
+        <p className="font-roboto text-xs animate-pulse text-neutral-500 uppercase tracking-widest">
           Verificando sesión...
         </p>
       </div>
@@ -52,11 +52,11 @@ export default function WishlistPage() {
       <section className="pt-32 pb-20 px-6 md:px-12 max-w-7xl mx-auto w-full flex-grow">
         {/* --- HEADER --- */}
         <div className="flex items-center gap-4 mb-12 border-b border-neutral-100 pb-8">
-          <Link href="/profile" className="text-neutral-400 hover:text-black transition">
+          <Link href="/profile" className="text-neutral-500 hover:text-black transition">
             <ArrowLeft size={24} strokeWidth={1} />
           </Link>
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-            <span className="font-roboto text-[10px] font-black uppercase tracking-[0.3em] text-neutral-400 block mb-2">
+            <span className="font-roboto text-[10px] font-black uppercase tracking-[0.3em] text-neutral-500 block mb-2">
               Mi Cuenta
             </span>
             <h1 className="font-oswald text-5xl md:text-6xl uppercase leading-none flex items-center gap-3">
@@ -84,10 +84,10 @@ export default function WishlistPage() {
           >
             <Heart size={48} className="text-neutral-200" />
             <div className="text-center">
-              <p className="font-roboto text-sm text-neutral-400 uppercase tracking-widest mb-4">
+              <p className="font-roboto text-sm text-neutral-500 uppercase tracking-widest mb-4">
                 Tu Wishlist está vacía
               </p>
-              <p className="font-roboto text-xs text-neutral-300 mb-6 max-w-sm">
+              <p className="font-roboto text-xs text-neutral-500 mb-6 max-w-sm">
                 Explora nuestra colección y añade tus piezas favoritas.
               </p>
               <Link

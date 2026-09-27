@@ -41,7 +41,7 @@ function Toast({ item }: { item: ToastItem }) {
       <button
         onClick={() => dismiss(item.id)}
         aria-label="Cerrar notificación"
-        className="text-neutral-400 hover:text-black transition-colors flex-shrink-0"
+        className="text-neutral-500 hover:text-black transition-colors flex-shrink-0"
       >
         <X size={14} />
       </button>

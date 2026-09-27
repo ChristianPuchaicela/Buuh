@@ -98,7 +98,7 @@ export default function ProductCard({ product }: { product: any }) {
           >
             <Heart
               size={20}
-              className={`transition-all ${inWishlist ? 'fill-red-500 text-red-500' : 'text-neutral-400'}`}
+              className={`transition-all ${inWishlist ? 'fill-red-500 text-red-500' : 'text-neutral-500'}`}
               strokeWidth={1.5}
             />
           </button>
@@ -122,7 +122,7 @@ export default function ProductCard({ product }: { product: any }) {
             <h3 className="font-oswald text-sm uppercase tracking-wider text-black group-hover:underline transition truncate max-w-[150px]">
                 {product.name}
             </h3>
-            <p className="font-roboto text-[10px] text-neutral-400 uppercase tracking-widest">
+            <p className="font-roboto text-[10px] text-neutral-500 uppercase tracking-widest">
                 {product.brand}
             </p>
           </div>

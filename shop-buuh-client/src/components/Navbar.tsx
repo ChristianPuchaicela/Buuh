@@ -94,7 +94,7 @@ export default function Navbar() {
 
         {/* ACCIONES */}
         <div className="flex items-center gap-6 z-50">
-          <Link href="/cart" className="relative group">
+          <Link href="/cart" className="relative group" aria-label="Carrito">
             <ShoppingBag size={20} strokeWidth={1.5} className="text-neutral-800 group-hover:scale-110 transition-transform" />
             {cartCount > 0 && (
               <span className="absolute -top-1 -right-1 bg-brand text-white text-[9px] font-bold w-4 h-4 rounded-full flex items-center justify-center">
@@ -108,7 +108,7 @@ export default function Navbar() {
                <Link href="/profile" className="flex items-center gap-2 font-roboto text-[10px] font-black uppercase tracking-widest text-black hover:text-neutral-500 transition-colors">
                   <User size={16} /> {user?.full_name?.split(' ')[0]}
                </Link>
-               <button onClick={logout} className="font-roboto text-[9px] font-bold text-neutral-400 tracking-widest hover:text-red-600 transition-colors">
+               <button onClick={logout} className="font-roboto text-[9px] font-bold text-neutral-500 tracking-widest hover:text-red-600 transition-colors">
                  SALIR
                </button>
             </div>
@@ -119,9 +119,10 @@ export default function Navbar() {
           )}
 
           {/* MOBILE TOGGLE ICON */}
-          <button 
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)} 
+          <button
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
             className="md:hidden p-1 text-black z-50 relative"
+            aria-label={isMobileMenuOpen ? "Cerrar menú" : "Abrir menú"}
           >
              <motion.div animate={{ rotate: isMobileMenuOpen ? 90 : 0 }}>
                 {isMobileMenuOpen ? <X size={24} /> : <Menu size={24} />}

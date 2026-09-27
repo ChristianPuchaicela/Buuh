@@ -71,7 +71,7 @@ export default function LoginPage() {
           <h1 className="text-4xl font-oswald uppercase tracking-tighter text-black mb-2">
             Bienvenido de vuelta
           </h1>
-          <p className="font-roboto text-[10px] uppercase tracking-[0.2em] text-neutral-400 font-bold">
+          <p className="font-roboto text-[10px] uppercase tracking-[0.2em] text-neutral-500 font-bold">
             Ingresa a tu cuenta premium
           </p>
         </div>
@@ -93,6 +93,7 @@ export default function LoginPage() {
             <input
               type="email"
               placeholder="EMAIL"
+              aria-label="Correo electrónico"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -106,6 +107,7 @@ export default function LoginPage() {
             <input
               type="password"
               placeholder="CONTRASEÑA"
+              aria-label="Contraseña"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -127,7 +129,7 @@ export default function LoginPage() {
         </form>
 
         <div className="mt-12 text-center space-y-4">
-          <p className="font-roboto text-[10px] tracking-widest text-neutral-400">
+          <p className="font-roboto text-[10px] tracking-widest text-neutral-500">
             ¿Aún no eres parte de Buuh?
           </p>
           <Link 
@@ -140,7 +142,7 @@ export default function LoginPage() {
       </motion.div>
 
       {/* --- DECORACIÓN --- */}
-      <div className="fixed bottom-10 text-[9px] font-roboto tracking-[0.5em] text-neutral-300 uppercase pointer-events-none">
+      <div className="fixed bottom-10 text-[9px] font-roboto tracking-[0.5em] text-neutral-500 uppercase pointer-events-none">
         Buuh Sostenibilidad © 2025
       </div>
     </main>

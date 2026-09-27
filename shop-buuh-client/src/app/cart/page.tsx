@@ -84,7 +84,7 @@ export default function CartPage() {
       <main className="min-h-screen bg-white flex flex-col justify-between">
         <Navbar />
         <div className="flex flex-col items-center justify-center flex-grow">
-          <h2 className="font-oswald text-3xl uppercase mb-4">Debes Iniciar Sesión</h2>
+          <h1 className="font-oswald text-3xl uppercase mb-4">Debes Iniciar Sesión</h1>
           <button
             onClick={() => router.push("/login")}
             className="bg-black text-white px-8 py-3 font-oswald uppercase text-sm tracking-wider hover:bg-neutral-900"
@@ -157,7 +157,7 @@ export default function CartPage() {
       <main className="min-h-screen bg-white flex flex-col justify-between">
         <Navbar />
         <div className="flex flex-col items-center justify-center flex-grow">
-          <h2 className="font-oswald text-3xl uppercase mb-4">Tu Carrito está Vacío</h2>
+          <h1 className="font-oswald text-3xl uppercase mb-4">Tu Carrito está Vacío</h1>
           <button
             onClick={() => router.push("/")}
             className="bg-black text-white px-8 py-3 font-oswald uppercase text-sm tracking-wider hover:bg-neutral-900"
@@ -208,7 +208,7 @@ export default function CartPage() {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-xs text-neutral-400">
+                      <div className="w-full h-full flex items-center justify-center text-xs text-neutral-500">
                         Sin Foto
                       </div>
                     )}
@@ -219,7 +219,7 @@ export default function CartPage() {
                     <p className="font-roboto text-xs text-neutral-500 uppercase tracking-widest mt-1">
                       {item.brand} | Talla: {item.size}
                     </p>
-                    <p className="font-roboto text-sm text-neutral-400 mt-2">
+                    <p className="font-roboto text-sm text-neutral-500 mt-2">
                       ${Number(item.price).toFixed(2)} x {item.quantity}
                     </p>
                     {/* Advertencia de stock (revalidado contra el backend) */}
@@ -274,7 +274,7 @@ export default function CartPage() {
 
               <div className="flex justify-between font-roboto text-sm">
                 <span className="text-neutral-600">Envío</span>
-                <span className={shippingCost > 0 ? "font-bold text-green-600" : "text-neutral-400"}>
+                <span className={shippingCost > 0 ? "font-bold text-green-600" : "text-neutral-500"}>
                   {shippingCost > 0 ? `$${shippingCost.toFixed(2)}` : "Por confirmar"}
                 </span>
               </div>
@@ -312,7 +312,7 @@ export default function CartPage() {
             </button>
 
             {!shippingData && (
-              <p className="font-roboto text-[10px] text-neutral-400 uppercase tracking-widest text-center mt-4">
+              <p className="font-roboto text-[10px] text-neutral-500 uppercase tracking-widest text-center mt-4">
                 Completa envío para continuar
               </p>
             )}

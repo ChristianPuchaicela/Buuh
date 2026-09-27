@@ -48,13 +48,13 @@ export default function ProductDetailPage() {
   );
 
   if (!product) return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-white p-10">
-      <h2 className="font-oswald text-4xl mb-4">404</h2>
+    <main className="min-h-screen flex flex-col items-center justify-center bg-white p-10">
+      <h1 className="font-oswald text-4xl mb-4">404</h1>
       <p className="font-roboto text-neutral-500 uppercase tracking-widest mb-8">Esta historia ya no está disponible.</p>
       <Link href="/products" className="border border-black px-8 py-3 font-bold text-[10px] uppercase tracking-[0.2em] hover:bg-black hover:text-white transition-all">
         Volver al catálogo
       </Link>
-    </div>
+    </main>
   );
 
   return (
@@ -69,7 +69,7 @@ export default function ProductDetailPage() {
           animate={{ opacity: 1, x: 0 }}
           className="relative aspect-[3/4] bg-neutral-50 overflow-hidden group rounded-sm"
         >
-          <Link href="/products" className="absolute top-6 left-6 z-10 flex items-center gap-2 font-roboto text-[10px] font-black uppercase tracking-widest text-neutral-400 hover:text-black transition-colors">
+          <Link href="/products" className="absolute top-6 left-6 z-10 flex items-center gap-2 font-roboto text-[10px] font-black uppercase tracking-widest text-neutral-500 hover:text-black transition-colors">
             <ChevronLeft size={14} /> Volver
           </Link>
           
@@ -88,7 +88,7 @@ export default function ProductDetailPage() {
           className="flex flex-col justify-center"
         >
           <div className="mb-10">
-            <p className="font-roboto text-[11px] font-black text-neutral-400 uppercase tracking-[0.3em] mb-4">
+            <p className="font-roboto text-[11px] font-black text-neutral-500 uppercase tracking-[0.3em] mb-4">
               {product.brand} — Second Life
             </p>
             <h1 className="font-oswald text-5xl md:text-6xl uppercase leading-none mb-6 text-black tracking-tighter">
@@ -102,11 +102,11 @@ export default function ProductDetailPage() {
           {/* Detalles Técnicos */}
           <div className="grid grid-cols-2 gap-8 border-y border-neutral-100 py-8 mb-8">
             <div>
-              <p className="font-roboto text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-2">Talla disponible</p>
+              <p className="font-roboto text-[9px] font-black text-neutral-500 uppercase tracking-widest mb-2">Talla disponible</p>
               <span className="font-oswald text-lg uppercase text-black">{product.size}</span>
             </div>
             <div>
-              <p className="font-roboto text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-2">Stock Disponible</p>
+              <p className="font-roboto text-[9px] font-black text-neutral-500 uppercase tracking-widest mb-2">Stock Disponible</p>
               {product.stock > 0 ? (
                 <div>
                   <span className="font-oswald text-lg uppercase text-black">
@@ -124,7 +124,7 @@ export default function ProductDetailPage() {
 
           {/* Descripción Real del Backend */}
           <div className="mb-12">
-            <p className="font-roboto text-[9px] font-black text-neutral-400 uppercase tracking-widest mb-4">Historia de la pieza</p>
+            <p className="font-roboto text-[9px] font-black text-neutral-500 uppercase tracking-widest mb-4">Historia de la pieza</p>
             <p className="font-roboto text-sm text-neutral-600 leading-relaxed max-w-md">
               {product.description || "Esta pieza única ha sido seleccionada por su calidad y diseño atemporal. Al elegirla, estás extendiendo el ciclo de vida del lujo sostenible."}
             </p>
@@ -182,7 +182,7 @@ export default function ProductDetailPage() {
             )}
           </div>
 
-          <p className="mt-6 font-roboto text-[9px] text-neutral-400 uppercase tracking-widest text-center">
+          <p className="mt-6 font-roboto text-[9px] text-neutral-500 uppercase tracking-widest text-center">
             Envío a todo Ecuador por Servientrega
           </p>
         </motion.div>

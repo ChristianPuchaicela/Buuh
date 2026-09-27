@@ -47,7 +47,7 @@ export default function AdminDashboardPage() {
   if (loading) {
     return (
       <div className="flex min-h-full items-center justify-center p-10">
-        <p className="font-roboto text-neutral-400 uppercase tracking-widest animate-pulse text-xs">
+        <p className="font-roboto text-neutral-500 uppercase tracking-widest animate-pulse text-xs">
           Cargando datos...
         </p>
       </div>

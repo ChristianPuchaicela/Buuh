@@ -66,7 +66,7 @@ export default function ProfilePage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
           >
-            <span className="font-roboto text-[10px] font-black uppercase tracking-[0.3em] text-neutral-400 block mb-4">
+            <span className="font-roboto text-[10px] font-black uppercase tracking-[0.3em] text-neutral-500 block mb-4">
               Mi Cuenta
             </span>
             <h1 className="font-oswald text-5xl md:text-7xl uppercase leading-none text-black">
@@ -83,7 +83,7 @@ export default function ProfilePage() {
             <p className="font-roboto text-xs text-neutral-500 uppercase tracking-widest mb-1">
               Miembro desde 2025
             </p>
-            <p className="font-roboto text-xs text-neutral-300 tracking-widest lowercase">
+            <p className="font-roboto text-xs text-neutral-500 tracking-widest lowercase">
               {user.email}
             </p>
           </motion.div>
@@ -100,7 +100,7 @@ export default function ProfilePage() {
                 className="h-full border border-neutral-100 p-8 hover:border-black transition-colors duration-500 flex flex-col justify-between min-h-[200px] bg-neutral-50/50 hover:bg-white"
               >
                 <div className="flex justify-between items-start mb-8">
-                  <div className="text-neutral-400 group-hover:text-black transition-colors duration-500">
+                  <div className="text-neutral-500 group-hover:text-black transition-colors duration-500">
                     {item.icon}
                   </div>
                   <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-500 font-roboto text-[9px] uppercase tracking-widest">
@@ -112,7 +112,7 @@ export default function ProfilePage() {
                   <h3 className="font-oswald text-xl uppercase mb-2 group-hover:translate-x-1 transition-transform duration-300">
                     {item.title}
                   </h3>
-                  <p className="font-roboto text-[10px] text-neutral-400 leading-relaxed uppercase tracking-wide group-hover:text-neutral-600">
+                  <p className="font-roboto text-[10px] text-neutral-500 leading-relaxed uppercase tracking-wide group-hover:text-neutral-600">
                     {item.desc}
                   </p>
                 </div>

@@ -76,7 +76,7 @@ export default function RegisterPage() {
           <h1 className="text-4xl font-oswald uppercase tracking-tighter text-black mb-2">
             Únete a Buuh
           </h1>
-          <p className="font-roboto text-[10px] uppercase tracking-[0.2em] text-neutral-400 font-bold">
+          <p className="font-roboto text-[10px] uppercase tracking-[0.2em] text-neutral-500 font-bold">
             Crea tu cuenta de lujo sostenible
           </p>
         </div>
@@ -98,6 +98,7 @@ export default function RegisterPage() {
             <input
               type="text"
               placeholder="NOMBRE COMPLETO"
+              aria-label="Nombre completo"
               required
               className="w-full bg-transparent border-b-2 border-neutral-100 py-3 pl-8 text-xs font-roboto tracking-widest outline-none focus:border-black transition-all placeholder:text-neutral-800 text-black"
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
@@ -110,6 +111,7 @@ export default function RegisterPage() {
             <input
               type="email"
               placeholder="EMAIL"
+              aria-label="Correo electrónico"
               required
               className="w-full bg-transparent border-b-2 border-neutral-100 py-3 pl-8 text-xs font-roboto tracking-widest outline-none focus:border-black transition-all placeholder:text-neutral-800 text-black"
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
@@ -122,13 +124,14 @@ export default function RegisterPage() {
             <input
               type="password"
               placeholder="CONTRASEÑA"
+              aria-label="Contraseña"
               required
               minLength={8}
               className="w-full bg-transparent border-b-2 border-neutral-100 py-3 pl-8 text-xs font-roboto tracking-widest outline-none focus:border-black transition-all placeholder:text-neutral-800 text-black"
               onChange={(e) => setFormData({ ...formData, password: e.target.value })}
             />
           </div>
-          <p className="font-roboto text-[9px] text-neutral-400 tracking-widest -mt-3">
+          <p className="font-roboto text-[9px] text-neutral-500 tracking-widest -mt-3">
             Mínimo 8 caracteres, con al menos una letra y un número
           </p>
 
@@ -138,6 +141,7 @@ export default function RegisterPage() {
             <input
               type="password"
               placeholder="CONFIRMAR CONTRASEÑA"
+              aria-label="Confirmar contraseña"
               required
               minLength={8}
               className="w-full bg-transparent border-b-2 border-neutral-100 py-3 pl-8 text-xs font-roboto tracking-widest outline-none focus:border-black transition-all placeholder:text-neutral-800 text-black"
@@ -159,7 +163,7 @@ export default function RegisterPage() {
         </form>
 
         <div className="mt-12 text-center space-y-4">
-          <p className="font-roboto text-[10px] tracking-widest text-neutral-400">
+          <p className="font-roboto text-[10px] tracking-widest text-neutral-500">
             ¿Ya tienes una cuenta?
           </p>
           <Link 

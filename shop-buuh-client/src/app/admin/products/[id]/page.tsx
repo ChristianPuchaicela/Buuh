@@ -37,7 +37,7 @@ export default function EditProductPage() {
   if (loading) {
     return (
         <div className="min-h-screen flex items-center justify-center bg-neutral-50">
-            <p className="font-oswald animate-pulse tracking-widest text-neutral-400">CARGANDO DATOS...</p>
+            <p className="font-oswald animate-pulse tracking-widest text-neutral-500">CARGANDO DATOS...</p>
         </div>
     );
   }

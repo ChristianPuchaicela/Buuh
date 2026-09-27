@@ -85,7 +85,7 @@ export default function AdminLayout({
             </div>
             <span className="font-oswald uppercase text-lg">Admin</span>
         </div>
-        <button onClick={() => setIsMobileMenuOpen(true)}>
+        <button onClick={() => setIsMobileMenuOpen(true)} aria-label="Abrir menú">
             <Menu size={24} />
         </button>
       </div>
@@ -120,7 +120,7 @@ export default function AdminLayout({
             </div>
           </Link>
           {/* Botón cerrar en móvil */}
-          <button onClick={() => setIsMobileMenuOpen(false)} className="md:hidden text-neutral-400">
+          <button onClick={() => setIsMobileMenuOpen(false)} aria-label="Cerrar menú" className="md:hidden text-neutral-400">
             <X size={24} />
           </button>
         </div>

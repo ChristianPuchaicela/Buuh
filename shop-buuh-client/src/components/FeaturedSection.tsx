@@ -41,7 +41,7 @@ export default function FeaturedSection({ products = [] }: { products: any[] }) 
           ))
         ) : (
           <div className="col-span-full py-20 border border-dashed border-neutral-200 rounded-xl flex items-center justify-center">
-             <p className="font-roboto text-xs text-neutral-400 uppercase tracking-widest italic">Explorando el inventario...</p>
+             <p className="font-roboto text-xs text-neutral-500 uppercase tracking-widest italic">Explorando el inventario...</p>
           </div>
         )}
       </div>

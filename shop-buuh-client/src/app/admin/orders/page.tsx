@@ -187,7 +187,7 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
                   <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-500 mb-1">
                     Nombre
                   </p>
-                  <p className="font-oswald text-base sm:text-lg text-neutral-300">{order.user?.full_name}</p>
+                  <p className="font-oswald text-base sm:text-lg text-neutral-500">{order.user?.full_name}</p>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-4">
                   <div className="flex-grow">
@@ -459,7 +459,7 @@ export default function AdminOrdersPage() {
             <p className="font-oswald text-sm uppercase font-bold">
               #{order.id.slice(0, 8)}
             </p>
-            <span className="sm:hidden text-[10px] text-neutral-400">
+            <span className="sm:hidden text-[10px] text-neutral-500">
                {new Date(order.created_at).toLocaleDateString()}
             </span>
           </div>
@@ -474,7 +474,7 @@ export default function AdminOrdersPage() {
           <div className="mt-2 flex items-center gap-2 text-xs text-neutral-600 bg-neutral-100 w-fit px-2 py-1 rounded">
             <Package size={12} />
             <span>{order.items?.length} items</span>
-            <span className="text-neutral-300">|</span>
+            <span className="text-neutral-500">|</span>
             <span className="font-bold text-black">${Number(order.total_amount).toFixed(2)}</span>
           </div>
         </div>
@@ -484,7 +484,7 @@ export default function AdminOrdersPage() {
           <div className={`px-3 py-1 rounded border font-oswald text-[10px] sm:text-xs uppercase font-bold ${getStatusColor(order.status)}`}>
             {getStatusLabel(order.status)}
           </div>
-          <p className="font-roboto text-[10px] text-neutral-400 sm:mt-2 flex items-center gap-1">
+          <p className="font-roboto text-[10px] text-neutral-500 sm:mt-2 flex items-center gap-1">
              Ver Detalles <ArrowRight size={10} />
           </p>
         </div>

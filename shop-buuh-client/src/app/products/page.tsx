@@ -77,7 +77,7 @@ export default function CatalogPage() {
                   key={cat.value}
                   onClick={() => setGenderFilter(cat.value)}
                   className={`relative font-roboto text-[10px] font-black uppercase tracking-[0.2em] transition-colors ${
-                    genderFilter === cat.value ? "text-brand" : "text-neutral-300 hover:text-neutral-500"
+                    genderFilter === cat.value ? "text-brand" : "text-neutral-500 hover:text-neutral-700"
                   }`}
                 >
                   {cat.label}
@@ -92,7 +92,7 @@ export default function CatalogPage() {
             </div>
           </div>
 
-          <p className="font-roboto text-[10px] text-neutral-400 uppercase tracking-[0.2em] max-w-[200px] text-right leading-loose">
+          <p className="font-roboto text-[10px] text-neutral-500 uppercase tracking-[0.2em] max-w-[200px] text-right leading-loose">
             {total} {total === 1 ? 'pieza única' : 'piezas únicas'} <br/> seleccionadas para ti.
           </p>
         </div>
@@ -124,7 +124,7 @@ export default function CatalogPage() {
                 ))
               ) : (
                 <div className="col-span-full py-40 text-center border border-dashed border-neutral-100 rounded-2xl">
-                   <p className="font-roboto text-xs text-neutral-400 uppercase tracking-widest">
+                   <p className="font-roboto text-xs text-neutral-500 uppercase tracking-widest">
                      No encontramos piezas en esta categoría por ahora.
                    </p>
                 </div>
@@ -145,7 +145,7 @@ export default function CatalogPage() {
               <ChevronLeft size={14} /> Anterior
             </button>
 
-            <p className="font-roboto text-[10px] text-neutral-400 uppercase tracking-[0.2em] tabular-nums">
+            <p className="font-roboto text-[10px] text-neutral-500 uppercase tracking-[0.2em] tabular-nums">
               Página {page} de {totalPages}
             </p>
 

@@ -44,6 +44,7 @@ Draft → Aprobada → En progreso → Implementada
 | [004](./004-dominio-godaddy-dns.md) | Dominio propio (GoDaddy) y DNS | Draft — depende de 002 y 003 | infraestructura |
 | [005](./005-testing.md) | Testing (e2e backend, frontend, CI) | Draft — confirmar stack de frontend | backend / frontend |
 | [006](./006-color-de-marca.md) | Color de marca (#7A0710) en acentos clave | Implementada | frontend |
+| [007](./007-accesibilidad.md) | Accesibilidad (hallazgos tipo WAVE) | Implementada | frontend |
 
 ### Diferido (sin spec todavía, a propósito)
 

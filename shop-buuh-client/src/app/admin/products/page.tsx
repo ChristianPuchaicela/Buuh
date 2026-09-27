@@ -38,7 +38,7 @@ export default function AdminProductsList() {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <p className="font-oswald animate-pulse text-neutral-400">CARGANDO INVENTARIO...</p>
+        <p className="font-oswald animate-pulse text-neutral-500">CARGANDO INVENTARIO...</p>
       </div>
     );
   }
@@ -66,7 +66,7 @@ export default function AdminProductsList() {
 
         {/* BARRA DE BÚSQUEDA */}
         <div className="bg-white p-4 rounded-xl shadow-sm border border-neutral-100 mb-6 flex items-center gap-3">
-            <Search size={20} className="text-neutral-400" />
+            <Search size={20} className="text-neutral-500" />
             <input 
                 type="text" 
                 placeholder="Buscar producto por nombre..." 
@@ -81,11 +81,11 @@ export default function AdminProductsList() {
             <table className="w-full text-left">
               <thead className="bg-neutral-50 border-b border-neutral-100">
                 <tr>
-                  <th className="p-4 font-black uppercase text-[10px] tracking-widest text-neutral-400">Producto</th>
-                  <th className="p-4 font-black uppercase text-[10px] tracking-widest text-neutral-400">Precio</th>
-                  <th className="p-4 font-black uppercase text-[10px] tracking-widest text-neutral-400">Stock</th>
-                  <th className="p-4 font-black uppercase text-[10px] tracking-widest text-neutral-400">Género</th>
-                  <th className="p-4 font-black uppercase text-[10px] tracking-widest text-neutral-400 text-right">Acciones</th>
+                  <th className="p-4 font-black uppercase text-[10px] tracking-widest text-neutral-500">Producto</th>
+                  <th className="p-4 font-black uppercase text-[10px] tracking-widest text-neutral-500">Precio</th>
+                  <th className="p-4 font-black uppercase text-[10px] tracking-widest text-neutral-500">Stock</th>
+                  <th className="p-4 font-black uppercase text-[10px] tracking-widest text-neutral-500">Género</th>
+                  <th className="p-4 font-black uppercase text-[10px] tracking-widest text-neutral-500 text-right">Acciones</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-neutral-100">
@@ -102,7 +102,7 @@ export default function AdminProductsList() {
                         </div>
                         <div>
                             <p className="font-oswald text-sm uppercase font-bold">{product.name}</p>
-                            <p className="font-roboto text-[10px] text-neutral-400">{product.brand}</p>
+                            <p className="font-roboto text-[10px] text-neutral-500">{product.brand}</p>
                         </div>
                       </div>
                     </td>
@@ -132,7 +132,7 @@ export default function AdminProductsList() {
             </table>
             
             {filteredProducts.length === 0 && (
-                <div className="p-10 text-center text-neutral-400 flex flex-col items-center">
+                <div className="p-10 text-center text-neutral-500 flex flex-col items-center">
                     <Package size={40} className="mb-2 opacity-20" />
                     <p className="text-sm uppercase tracking-widest">No se encontraron productos</p>
                 </div>

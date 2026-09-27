@@ -18,13 +18,13 @@ img {
   will-change: filter;
 }
 
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+/* Nota (spec 007): NO reintroducir un bloque `@media (prefers-color-scheme:
+   dark)` acá. Este era el boilerplate por defecto de Next.js y cambiaba
+   --background a un gris casi negro cuando el sistema prefiere modo oscuro,
+   pero ningún componente de la app está diseñado para eso (todo asume
+   bg-white/text-black fijos) — el resultado era texto negro/color de marca
+   sobre fondo casi negro, con contraste de ~1:1. El diseño de Buuh es de
+   tema claro fijo hasta que se implemente modo oscuro de verdad. */
 
 body {
   background: var(--background);

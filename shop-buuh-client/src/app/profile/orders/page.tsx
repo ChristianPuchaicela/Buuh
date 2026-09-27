@@ -67,7 +67,7 @@ export default function MyOrdersPage() {
       <main className="min-h-screen bg-white flex flex-col justify-between">
         <Navbar />
         <div className="flex justify-center items-center flex-grow">
-          <p className="font-roboto text-sm text-neutral-400 uppercase tracking-widest">Cargando...</p>
+          <p className="font-roboto text-sm text-neutral-500 uppercase tracking-widest">Cargando...</p>
         </div>
         <Footer />
       </main>
