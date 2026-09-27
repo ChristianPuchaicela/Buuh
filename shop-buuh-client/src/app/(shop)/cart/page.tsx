@@ -6,10 +6,11 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, Info } from "lucide-react";
 import { motion } from "framer-motion";
 import { useCartStore } from "@/store/cart.store";
+import { useAuthStore } from "@/store/auth.store";
 import { toast } from "@/store/toast.store";
 import ShippingForm from "@/components/ShippingForm";
-import RequireAuth from "@/components/RequireAuth";
 import { apiFetch, apiJson, errorMessage } from "@/lib/api";
+import { loginUrl } from "@/lib/safe-return-url";
 import type { ShippingAddress } from "@/types/order";
 import type { Product } from "@/types/product";
 
@@ -27,15 +28,12 @@ interface PriceChange {
 }
 
 export default function CartPage() {
-  return (
-    <RequireAuth>
-      <CartContent />
-    </RequireAuth>
-  );
+  return <CartContent />;
 }
 
 function CartContent() {
   const router = useRouter();
+  const isAuth = useAuthStore((s) => s.isAuth);
   const items = useCartStore((s) => s.items);
   const removeItem = useCartStore((s) => s.removeItem);
   const clearCart = useCartStore((s) => s.clearCart);
@@ -121,6 +119,16 @@ function CartContent() {
   // cliente editó la dirección, la orden usa la versión nueva (spec 010).
   const handleCheckout = async (address: ShippingAddress) => {
     if (stockWarnings.length > 0) return;
+
+    if (!isAuth) {
+      try {
+        sessionStorage.setItem("buuh-pending-address", JSON.stringify(address));
+      } catch { }
+      toast.info("Inicia sesión o crea una cuenta para finalizar tu orden. ¡Tu carrito se guardará intacto!");
+      router.push(loginUrl("/cart"));
+      return;
+    }
+
     setIsProcessing(true);
 
     try {
@@ -132,6 +140,10 @@ function CartContent() {
           shipping_address: address,
         }),
       });
+
+      try {
+        sessionStorage.removeItem("buuh-pending-address");
+      } catch { }
 
       toast.success(`¡Orden creada! Total: $${Number(data.total).toFixed(2)}`);
       clearCart();
@@ -175,6 +187,20 @@ function CartContent() {
           {/* PRODUCTOS + ENVÍO */}
           <div className="lg:col-span-2 space-y-12">
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
+              {!isAuth && (
+                <div className="p-4 bg-neutral-50 border border-neutral-200 text-neutral-700 rounded text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <span>
+                    <strong>Comprando como invitado:</strong> Puedes gestionar tus piezas y calcular tu envío libremente.
+                  </span>
+                  <Link
+                    href={loginUrl("/cart")}
+                    className="font-roboto font-bold uppercase tracking-wider underline text-black hover:text-brand flex-shrink-0"
+                  >
+                    Ya tengo cuenta →
+                  </Link>
+                </div>
+              )}
+
               <h2 className="font-oswald text-2xl uppercase mb-6">Productos ({items.length})</h2>
 
               {priceChanges.length > 0 && (
@@ -302,10 +328,22 @@ function CartContent() {
               disabled={isProcessing || stockWarnings.length > 0}
               className="w-full py-4 font-oswald text-sm uppercase tracking-wider transition bg-brand text-white hover:bg-brand-dark disabled:bg-neutral-300 disabled:text-neutral-600 disabled:cursor-not-allowed"
             >
-              {isProcessing ? "Procesando..." : stockWarnings.length > 0 ? "Corrige el stock" : "Confirmar Compra"}
+              {isProcessing
+                ? "Procesando..."
+                : stockWarnings.length > 0
+                  ? "Corrige el stock"
+                  : !isAuth
+                    ? "Iniciar Sesión para Comprar"
+                    : "Confirmar Compra"}
             </button>
 
-            {shippingCost === null && (
+            {!isAuth && (
+              <p className="font-roboto text-[11px] text-neutral-500 text-center mt-3">
+                Tus prendas y datos de envío se guardarán mientras inicias sesión.
+              </p>
+            )}
+
+            {shippingCost === null && isAuth && (
               <p className="font-roboto text-[10px] text-neutral-500 uppercase tracking-widest text-center mt-4">
                 Completa los datos de envío para continuar
               </p>

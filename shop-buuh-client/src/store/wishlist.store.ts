@@ -5,12 +5,18 @@ import { apiFetch } from '@/lib/api';
 interface WishlistItem {
   id: string;
   added_at: string;
+  // El backend devuelve el producto completo (relations: ['product']); stock y
+  // brand son opcionales en el tipo por si algún día se recorta la respuesta:
+  // sin stock la tarjeta no ofrece "+ Carrito" (spec 011).
   product: {
     id: string;
     name: string;
     slug: string;
-    price: number;
+    price: number | string;
     images_urls: string[];
+    brand?: string;
+    stock?: number;
+    size?: string;
   };
 }
 

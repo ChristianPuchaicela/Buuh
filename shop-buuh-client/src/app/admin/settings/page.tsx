@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth.store';
 import { useEffect } from 'react';
+import { BANK_TRANSFER } from '@/lib/payment-config';
 
 export default function AdminSettingsPage() {
   const { token, user } = useAuthStore();
@@ -75,7 +76,7 @@ export default function AdminSettingsPage() {
                 </label>
                 <input
                   type="text"
-                  defaultValue="Pichincha"
+                  defaultValue={BANK_TRANSFER.bank}
                   className="w-full border rounded px-3 py-2 font-roboto text-sm text-neutral-900"
                   disabled
                 />
@@ -87,7 +88,7 @@ export default function AdminSettingsPage() {
                   </label>
                   <input
                     type="text"
-                    defaultValue="2211983076"
+                    defaultValue={BANK_TRANSFER.accountNumber}
                     className="w-full border rounded px-3 py-2 font-roboto text-sm font-mono text-neutral-900"
                     disabled
                   />
@@ -98,7 +99,7 @@ export default function AdminSettingsPage() {
                   </label>
                   <input
                     type="text"
-                    defaultValue="Ahorros"
+                    defaultValue={BANK_TRANSFER.accountType}
                     className="w-full border rounded px-3 py-2 font-roboto text-sm text-neutral-900"
                     disabled
                   />

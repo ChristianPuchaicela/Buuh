@@ -1,6 +1,6 @@
 # 009 — Pagos con Deuna (QR dinámico con confirmación automática)
 
-**Estado:** Aprobada (2026-09-27) — D2 resuelta: se mantiene la transferencia como alternativa. D1 (canal) sigue abierta hasta el alta comercial; la implementación arranca con `FakeDeunaGateway`.
+**Estado:** Aprobada (2026-09-27) — D2 resuelta: se mantiene la transferencia como alternativa. D1 (canal) sigue abierta hasta el alta comercial; la implementación arranca con `FakeDeunaGateway`. **Fase 0 (Deuna con QR estático, confirmación manual) implementada** — verificación manual (2026-09-27), pedida por Christian el mismo día con su QR y link de cobro personales. El resto de la spec (QR dinámico + webhook) sigue pendiente.
 **Área:** ambos
 **Autor:** Christian (borrador: Claude)
 **Fecha:** 2026-09-27
@@ -23,6 +23,63 @@ Deuna (Banco Pichincha) es el método de pago inmediato más usado en Ecuador. C
   - (c) **Payválida.** Tiene documentada públicamente la creación de QR Deuna (`GET /api/v4/merchants/qr/deuna`, checksum SHA-512, devuelve QR base64 + deeplink), pero no documenta públicamente la notificación de pago.
   - **Recomendación:** iniciar ya el trámite comercial con (a) y (b) en paralelo y elegir según requisitos y costo. La implementación empieza con un adaptador simulado (ver "Estrategia de implementación"), así que no bloquea el desarrollo.
 - **D2. Transferencia bancaria.** ¿Se mantiene como método alternativo (con el flujo de comprobante actual, cuya mejora queda en la spec 008 diferida) o Deuna pasa a ser el único método? **Recomendación:** mantenerla como alternativa. No todos los clientes tienen Deuna.
+
+## Fase 0 (interina): Deuna con QR estático y confirmación manual
+
+Mientras no exista el alta comercial (D1), Christian quiere cobrar ya por Deuna con su **QR personal estático** (el cliente escanea y escribe el monto a mano) y su **link de cobro personal** (`pagar.deuna.app/...`, válido hasta el 2026-10-27). Ninguno de los dos lleva el monto ni el número de orden, y Buuh no recibe ninguna confirmación: el pago se confirma **igual que la transferencia**, con comprobante y revisión manual. La Fase 0 **no reemplaza** al resto de esta spec (QR dinámico con confirmación automática): es un puente.
+
+### Comportamiento esperado (Fase 0)
+
+- Como **cliente** con una orden `PENDING_PAYMENT` o `WAITING_PROOF`, en `/orders/[id]/pay` elijo el método: **Deuna** (preseleccionado) o **Transferencia bancaria**.
+- Con **Deuna** veo:
+  - El QR de Deuna y el nombre del titular.
+  - El **monto exacto a ingresar**, con botón "Copiar monto".
+  - El número de orden.
+  - Un botón **"Abrir Deuna"** que usa el link de cobro, pensado para pagar desde el mismo celular (no se puede escanear un QR de la propia pantalla).
+  - Los pasos: escanear o abrir el link, ingresar exactamente ese monto, pagar y subir la captura.
+- Con **Transferencia** veo los datos bancarios de siempre.
+- En ambos casos subo el comprobante con el mismo formulario de hoy (mismo endpoint).
+- Después de la fecha de vencimiento del link, el botón "Abrir Deuna" deja de mostrarse y queda solo el QR (que no vence).
+- Si la orden ya no está pendiente de pago (pagada, cancelada, en verificación), la página lo dice y no muestra el formulario.
+- El detalle de la orden (`/orders/[id]`) ofrece un enlace visible a "Pagar con Deuna o transferencia".
+
+### Casos borde (Fase 0)
+
+- **El cliente ingresa un monto distinto:** no se puede impedir con un QR estático. El admin debe comparar el monto recibido en su app Deuna con el total de la orden antes de aprobar. El texto remarca "ingresa exactamente $X".
+- **Link vencido:** se oculta por fecha (configurable) y queda el QR. Renovar el link = cambiar un valor de configuración.
+- **Orden inexistente o ajena:** el backend responde 404/403 (anti-IDOR existente) y la página muestra "Orden no encontrada".
+
+### Seguridad (Fase 0)
+
+- El QR y el link son de una **cuenta personal** y muestran el nombre del titular. Son datos pensados para compartirse con quien paga, pero quedan en el bundle público; es aceptable como puente y desaparece con la integración comercial.
+- Datos de pago (QR, link, vencimiento, datos bancarios) en **un solo módulo de configuración** del frontend (`lib/payment-config.ts`). De paso se elimina la duplicación de datos bancarios que señaló la spec 008 (la mudanza al backend sigue pendiente en 008).
+- No hay endpoints nuevos: la subida de comprobante sigue usando `POST /payments/upload-evidence/:orderId` con su verificación de dueño y de firma de imagen.
+- Limitación conocida: el backend registra el pago como `BANK_TRANSFER` (no existe todavía `DEUNA` en `PaymentMethod`; llega en la fase siguiente con la migración). El admin distingue por el comprobante y por su app Deuna.
+
+### Componentes afectados (Fase 0)
+
+- Frontend:
+  - `lib/payment-config.ts` (nuevo) y `public/pagos/deuna-qr.png` (extraído del PDF que entregó Christian).
+  - `app/(shop)/orders/[id]/pay/page.tsx` (selector de método, carga de la orden para mostrar el monto).
+  - `app/(shop)/orders/[id]/page.tsx` y `app/admin/settings/page.tsx` (leen los datos bancarios de la configuración).
+- Backend: sin cambios.
+
+### Criterios de aceptación (Fase 0)
+
+Verificados el 2026-09-27 en el stack de Docker local con una cuenta de prueba. La orden y la respuesta de subida se simularon en el navegador (la base local no tiene órdenes ni tarifas de envío); no se modificó la base de datos.
+
+- [x] En `/orders/[id]/pay` de una orden pendiente, Deuna está preseleccionado y muestra QR, titular, monto exacto con "Copiar monto" y número de orden.
+- [x] Antes del vencimiento se muestra "Abrir Deuna" (enlace al link de cobro, en otra pestaña); después del vencimiento no. *(Vencimiento simulado adelantando la fecha del navegador al 2026-10-28.)*
+- [x] Elegir "Transferencia bancaria" muestra banco, tipo, número de cuenta, titular y cédula `1725447294`.
+- [x] El selector de método funciona con teclado (radio group: Tab + flechas).
+- [x] Una orden que no está pendiente muestra un aviso y no muestra el formulario de comprobante.
+- [x] El formulario de comprobante sigue enviando a `POST /payments/upload-evidence/:orderId`. *(Con archivo y `transaction_code`.)*
+- [x] `grep` de números de cuenta y cédula en `src/` solo encuentra `lib/payment-config.ts`.
+- [x] El detalle de la orden pendiente enlaza a la página de pago.
+
+Notas de la verificación:
+- "Copiar monto" usa `navigator.clipboard`. Si el navegador no da permiso, avisa "Copia el monto manualmente: $X" (probado; en el panel de pruebas sin foco el portapapeles no está disponible).
+- El dev server del contenedor devolvió 404 en `/orders/[id]/pay` hasta que se borró la caché de Turbopack (`/app/.next/dev` y `/app/.next/cache` en el volumen `buuh_frontend_next_cache`). La build de producción no tuvo el problema.
 
 ## Alcance
 

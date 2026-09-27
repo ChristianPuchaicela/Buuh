@@ -46,9 +46,9 @@ Draft → Aprobada → En progreso → Implementada
 | [006](./006-color-de-marca.md) | Color de marca (#7A0710) en acentos clave | Implementada | frontend |
 | [007](./007-accesibilidad.md) | Accesibilidad (hallazgos tipo WAVE) | Implementada | frontend |
 | [008](./008-verificacion-de-pagos.md) | Verificación de pagos: datos bancarios únicos y comprobante visible para el admin | Diferida — se retoma con el reemplazo de S3 | ambos |
-| [009](./009-pagos-con-deuna.md) | Pagos con Deuna (QR dinámico con confirmación automática) | Aprobada — canal (D1) pendiente del alta comercial | ambos |
+| [009](./009-pagos-con-deuna.md) | Pagos con Deuna (QR dinámico con confirmación automática) | Aprobada — Fase 0 (QR estático, confirmación manual) implementada; QR dinámico pendiente del alta comercial (D1) | ambos |
 | [010](./010-checkout-y-sesion.md) | Checkout y sesión robustos | Implementada (verificación manual; tests pendientes de 005) | frontend |
-| [011](./011-tipografia-y-producto-en-movil.md) | Tipografía de marca y tarjeta de producto usable en móvil | Aprobada | frontend |
+| [011](./011-tipografia-y-producto-en-movil.md) | Tipografía de marca y tarjeta de producto usable en móvil | Implementada (verificación manual; tests pendientes de 005) | frontend |
 | [012](./012-accesibilidad-teclado-y-dialogos.md) | Accesibilidad: teclado, diálogos y landmarks | Implementada (verificación manual; reduced-motion sin verificar en navegador; tests pendientes de 005) | frontend |
 
 ### Diferido (sin spec todavía, a propósito)

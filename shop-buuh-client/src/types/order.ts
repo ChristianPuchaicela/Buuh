@@ -31,6 +31,23 @@ export interface OrderItem {
   };
 }
 
+export interface PaymentEvidence {
+  id?: string;
+  s3_key?: string;
+  s3_bucket?: string;
+  user_note?: string;
+  created_at?: string;
+}
+
+export interface PaymentInfo {
+  id: string;
+  amount: number | string;
+  method: string;
+  external_reference?: string;
+  created_at?: string;
+  evidence?: PaymentEvidence;
+}
+
 export interface Order {
   id: string;
   status: OrderStatus;
@@ -46,4 +63,5 @@ export interface Order {
     email: string;
     phone?: string;
   };
+  payments?: PaymentInfo[];
 }

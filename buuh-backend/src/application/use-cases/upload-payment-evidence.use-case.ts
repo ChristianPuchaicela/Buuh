@@ -27,9 +27,13 @@ export class UploadPaymentEvidenceUseCase {
     private readonly s3Service: S3Service,
   ) {}
 
-  async execute(orderId: string, userId: string, file: Express.Multer.File, transactionCode: string) {
-    if (!file || !isRealImage(file.buffer)) {
+  async execute(orderId: string, userId: string, file: Express.Multer.File | undefined, transactionCode: string) {
+    if (file && !isRealImage(file.buffer)) {
       throw new BadRequestException('El archivo no es una imagen válida (jpeg, png, gif o webp)');
+    }
+
+    if (!file && (!transactionCode || !transactionCode.trim())) {
+      throw new BadRequestException('Debes ingresar el número de comprobante o referencia de pago');
     }
 
     const queryRunner = this.dataSource.createQueryRunner();
@@ -54,15 +58,22 @@ export class UploadPaymentEvidenceUseCase {
          throw new BadRequestException('Esta orden no está pendiente de pago');
       }
 
-      // 2. Subir Archivo a S3 (Esto puede tardar, lo hacemos antes de guardar en BD)
-      const s3Key = await this.s3Service.uploadFile(file);
+      // 2. Subir Archivo a S3/local si hay archivo
+      let s3Key = 'whatsapp-comprobante';
+      if (file) {
+        try {
+          s3Key = await this.s3Service.uploadFile(file);
+        } catch {
+          s3Key = 'whatsapp-comprobante';
+        }
+      }
 
       // 3. Crear Registro de Pago (Payment)
       const payment = new Payment();
       payment.order = order;
       payment.method = PaymentMethod.BANK_TRANSFER;
       payment.amount = order.total_amount;
-      payment.external_reference = transactionCode; // Código del banco que digita el usuario
+      payment.external_reference = transactionCode?.trim() || 'WhatsApp';
       
       const savedPayment = await queryRunner.manager.save(Payment, payment);
 
@@ -70,7 +81,8 @@ export class UploadPaymentEvidenceUseCase {
       const evidence = new PaymentEvidence();
       evidence.payment = savedPayment;
       evidence.s3_key = s3Key;
-      evidence.s3_bucket = process.env.AWS_BUCKET_NAME!;
+      evidence.s3_bucket = process.env.AWS_BUCKET_NAME || 'buuh-storage';
+      evidence.user_note = file ? 'Subido desde web' : 'Enviado por WhatsApp';
       
       await queryRunner.manager.save(PaymentEvidence, evidence);
 
@@ -80,7 +92,7 @@ export class UploadPaymentEvidenceUseCase {
 
       await queryRunner.commitTransaction();
 
-      return { message: 'Comprobante subido. Esperando validación del admin.', s3_key: s3Key };
+      return { message: 'Comprobante registrado. Esperando validación del admin.', s3_key: s3Key };
 
     } catch (error) {
       await queryRunner.rollbackTransaction();

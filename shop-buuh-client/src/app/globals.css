@@ -7,16 +7,25 @@
   --color-brand-dark: #5c050c;
 }
 
+/* Tipografía de marca (spec 011). Las variables --font-*-next las define
+   next/font en <html> (ver app/layout.tsx). `inline` hace que las utilidades
+   usen el valor directamente en vez de pasar por una variable de :root.
+   - font-oswald: titulares.
+   - font-roboto / font-sans: texto; font-sans es la fuente base del documento. */
+@theme inline {
+  --font-oswald: var(--font-oswald-next), "Arial Narrow", sans-serif;
+  --font-roboto: var(--font-roboto-next), Arial, sans-serif;
+  --font-sans: var(--font-roboto-next), Arial, sans-serif;
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
 }
-/* Estilos base para evitar saltos de color */
-img {
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
-  will-change: filter;
-}
+
+/* Nota (spec 011): se eliminó una regla global `img { will-change: filter;
+   backface-visibility: hidden }`. Convertía cada imagen en una capa de GPU
+   aparte (consumo de memoria en grids largos y en móviles) sin necesidad. */
 
 /* Nota (spec 007): NO reintroducir un bloque `@media (prefers-color-scheme:
    dark)` acá. Este era el boilerplate por defecto de Next.js y cambiaba
@@ -29,5 +38,4 @@ img {
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
 }

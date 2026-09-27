@@ -1,6 +1,6 @@
 # 011 — Tipografía de marca y tarjeta de producto usable en móvil
 
-**Estado:** Aprobada (2026-09-27) — D1 = (a) fotos de producto a color siempre, B/N solo en imágenes editoriales; D2 = Roboto para el texto corrido.
+**Estado:** Implementada — verificación manual (2026-09-27). Aprobada el mismo día con D1 = (a) fotos de producto a color siempre, B/N solo en imágenes editoriales; D2 = Roboto para el texto corrido. Faltan tests automatizados (spec 005).
 **Área:** frontend
 **Autor:** Christian (borrador: Claude)
 **Fecha:** 2026-09-27
@@ -79,16 +79,25 @@ No aplica en lo funcional: es un cambio de presentación y markup, sin datos ni 
 
 ## Criterios de aceptación
 
-- [ ] `getComputedStyle` de un elemento `font-oswald` devuelve la familia Oswald, y de `font-roboto` la familia Roboto.
-- [ ] El `body` usa la fuente elegida en D2 y no queda `font-family: Arial` en `globals.css`.
-- [ ] No hay peticiones a `fonts.googleapis.com` ni `fonts.gstatic.com` en runtime (fuentes servidas desde `/_next/static/media`).
-- [ ] En viewport 375 px con emulación táctil, las fotos de producto se ven a color (según D1) y los botones de favorito y "+ Carrito" son visibles sin interacción.
-- [ ] La tarjeta no contiene elementos interactivos anidados (validado con axe: sin `nested-interactive`).
-- [ ] Tabulando por el catálogo, el foco es visible en el enlace, el corazón y "+ Carrito" de cada tarjeta.
-- [ ] Agregar al carrito desde la tarjeta muestra el toast "Agregado al carrito".
-- [ ] Agregar por encima del stock muestra un toast de aviso y no modifica la cantidad.
-- [ ] Desde la wishlist no se puede agregar al carrito un producto sin información de stock.
-- [ ] `globals.css` no contiene `will-change` global sobre `img`.
+Verificados el 2026-09-27 en el stack de Docker local. El estado táctil se probó con emulación móvil (`pointer: coarse`) y el de escritorio con mouse (`pointer: fine`).
+
+- [x] `getComputedStyle` de un elemento `font-oswald` devuelve la familia Oswald, y de `font-roboto` la familia Roboto.
+- [x] El `body` usa la fuente elegida en D2 (Roboto) y no queda `font-family: Arial` en `globals.css`.
+- [x] No hay peticiones a `fonts.googleapis.com` ni `fonts.gstatic.com` en runtime (fuentes servidas desde `/_next/static/media`).
+- [x] En viewport 375 px con emulación táctil, las fotos de producto se ven a color (según D1) y los botones de favorito y "+ Carrito" son visibles sin interacción. *(Verificado en la tarjeta de la home. El catálogo usa el mismo componente; no se pintó en la prueba porque el panel oculto congela su `AnimatePresence`, ver spec 010.)*
+- [x] La tarjeta no contiene elementos interactivos anidados. *(Verificado por DOM: no hay `a button` ni `button a`. axe no se pudo inyectar por la CSP.)*
+- [x] Tabulando por el catálogo, el foco es visible en el enlace, el corazón y "+ Carrito" de cada tarjeta. *(El enlace de la imagen es un duplicado con `tabIndex=-1` y `aria-hidden`: el foco pasa por el nombre, el corazón y "+ Carrito".)*
+- [x] Agregar al carrito desde la tarjeta muestra el toast "Agregado al carrito". *(Texto final: "<nombre> agregado al carrito".)*
+- [x] Agregar por encima del stock muestra un toast de aviso y no modifica la cantidad.
+- [x] Desde la wishlist no se puede agregar al carrito un producto sin información de stock. *(Simulado: la tarjeta muestra solo el corazón y enlaza a la ficha. El backend real sí devuelve `stock`, así que en la práctica la wishlist ofrece "+ Carrito".)*
+- [x] `globals.css` no contiene `will-change` global sobre `img`.
+
+## Cambios respecto al borrador
+
+- Las acciones de la tarjeta usan la variante `pointer-fine:` de Tailwind: ocultas hasta hover o foco solo con mouse, y siempre visibles en táctil (más preciso que `hover:hover`, que algunos móviles reportan mal).
+- La ficha de producto usa el mismo toast que la tarjeta en vez de su mensaje verde propio. Su imagen de respaldo dejó de apuntar a via.placeholder.com (servicio discontinuado) y usa `/placeholder.jpg`, que **todavía no existe** en `public/` (hallazgo I1 de la auditoría, pendiente).
+- El hero de la home, `/sell` y `StorySection` conservan el blanco y negro (imágenes editoriales, D1 = a).
+- Invitado que toca el corazón o "+ Carrito": va a `/login?returnUrl=<ruta actual>` (mecanismo de la spec 010).
 
 ## Fuera de alcance / futuro
 

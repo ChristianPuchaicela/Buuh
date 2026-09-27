@@ -2,19 +2,29 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import RequireAuth from '@/components/RequireAuth';
-import { toast } from '@/store/toast.store';
-import { motion } from 'framer-motion';
-import { ArrowLeft, CheckCircle } from 'lucide-react';
 import Link from 'next/link';
-import { apiFetch } from '@/lib/api';
+import { motion } from 'framer-motion';
+import { ArrowLeft, CheckCircle, Copy, ExternalLink, Landmark, MessageCircle, Smartphone } from 'lucide-react';
+import RequireAuth from '@/components/RequireAuth';
+import ErrorState from '@/components/ErrorState';
+import { toast } from '@/store/toast.store';
+import { apiFetch, apiJson, ApiError, errorMessage } from '@/lib/api';
+import { BANK_TRANSFER, DEUNA_STATIC, isDeunaLinkActive } from '@/lib/payment-config';
+import type { Order, OrderStatus } from '@/types/order';
 
-const BANK_INFO = {
-  bank: 'Pichincha',
-  account: '2211983076',
-  accountType: 'Ahorros',
-  holder: 'Christian Geovanny Puchaicela Curipoma',
-  id: '1725447294',
+type Method = 'deuna' | 'transfer';
+
+// Estados en los que el backend acepta un comprobante (upload-payment-evidence).
+const PAYABLE: OrderStatus[] = ['PENDING_PAYMENT', 'WAITING_PROOF'];
+
+const STATUS_LABEL: Record<OrderStatus, string> = {
+  PENDING_PAYMENT: 'Pendiente de pago',
+  WAITING_PROOF: 'Esperando comprobante',
+  VERIFYING_PAYMENT: 'Verificando pago',
+  PAID: 'Pagada',
+  SHIPPED: 'Enviada',
+  COMPLETED: 'Completada',
+  CANCELLED: 'Cancelada',
 };
 
 export default function PaymentPage() {
@@ -27,12 +37,278 @@ export default function PaymentPage() {
 
 function Payment() {
   const { id } = useParams<{ id: string }>();
+  const [order, setOrder] = useState<Order | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'not_found' | 'error'>('loading');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [method, setMethod] = useState<Method>('deuna');
+  const [submitted, setSubmitted] = useState(false);
+
+  // Se carga la orden para mostrar el monto exacto a pagar (spec 009, Fase 0).
+  useEffect(() => {
+    let cancelled = false;
+    apiJson<Order>(`/orders/${id}`)
+      .then((data) => {
+        if (cancelled) return;
+        setOrder(data);
+        setStatus('ready');
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        const notFound = error instanceof ApiError && (error.status === 404 || error.status === 403);
+        setStatus(notFound ? 'not_found' : 'error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, reloadKey]);
+
+  const shortId = id.slice(0, 8).toUpperCase();
+
+  return (
+    <div className="flex-grow flex flex-col">
+      <section className="pt-32 pb-20 px-6 md:px-12 max-w-3xl mx-auto w-full flex-grow">
+        <Link
+          href={`/orders/${id}`}
+          className="inline-flex items-center gap-2 mb-8 font-roboto text-xs text-neutral-500 uppercase tracking-widest hover:text-black transition"
+        >
+          <ArrowLeft size={16} aria-hidden="true" />
+          Volver a la Orden
+        </Link>
+
+        {status === 'loading' && (
+          <p role="status" className="font-roboto text-sm text-neutral-500 uppercase tracking-widest py-20 text-center animate-pulse">
+            Cargando orden...
+          </p>
+        )}
+
+        {status === 'error' && (
+          <ErrorState
+            message="No pudimos cargar esta orden."
+            onRetry={() => {
+              setStatus('loading');
+              setReloadKey((k) => k + 1);
+            }}
+          />
+        )}
+
+        {status === 'not_found' && (
+          <div className="py-20 text-center">
+            <h1 className="font-oswald text-3xl uppercase mb-4 text-black">Orden no encontrada</h1>
+            <Link href="/profile/orders" className="inline-block bg-black text-white px-6 py-3 font-oswald text-sm uppercase">
+              Ver mis órdenes
+            </Link>
+          </div>
+        )}
+
+        {status === 'ready' && order && submitted && <SuccessMessage orderId={id} />}
+
+        {status === 'ready' && order && !submitted && !PAYABLE.includes(order.status) && (
+          <div className="py-16 text-center" role="status">
+            <h1 className="font-oswald text-3xl uppercase mb-4 text-black">Esta orden ya no está pendiente de pago</h1>
+            <p className="font-roboto text-sm text-neutral-600 mb-8">
+              Estado actual: <strong>{STATUS_LABEL[order.status] ?? order.status}</strong>
+            </p>
+            <Link href={`/orders/${id}`} className="inline-block bg-black text-white px-6 py-3 font-oswald text-sm uppercase">
+              Ver la orden
+            </Link>
+          </div>
+        )}
+
+        {status === 'ready' && order && !submitted && PAYABLE.includes(order.status) && (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-10">
+            <header>
+              <p className="font-roboto text-[10px] uppercase tracking-[0.2em] text-neutral-500 mb-2">Orden #{shortId}</p>
+              <h1 className="font-oswald text-4xl uppercase text-black">Pagar orden</h1>
+              <p className="font-oswald text-2xl text-brand mt-2">Total: ${Number(order.total_amount).toFixed(2)}</p>
+            </header>
+
+            <MethodSelector method={method} onChange={setMethod} />
+
+            {method === 'deuna' ? (
+              <DeunaPanel amount={Number(order.total_amount)} shortId={shortId} />
+            ) : (
+              <TransferPanel amount={Number(order.total_amount)} />
+            )}
+
+            <ProofForm
+              orderId={id}
+              shortId={shortId}
+              amount={Number(order.total_amount)}
+              method={method}
+              onSuccess={() => setSubmitted(true)}
+            />
+          </motion.div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function MethodSelector({ method, onChange }: { method: Method; onChange: (m: Method) => void }) {
+  const options: { value: Method; title: string; desc: string; Icon: typeof Smartphone }[] = [
+    { value: 'deuna', title: 'Deuna', desc: 'Escanea el QR o abre la app', Icon: Smartphone },
+    { value: 'transfer', title: 'Transferencia bancaria', desc: 'Banco Pichincha, cuenta de ahorros', Icon: Landmark },
+  ];
+
+  return (
+    <fieldset>
+      <legend className="font-oswald text-lg uppercase mb-4 text-black">Método de pago</legend>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {options.map(({ value, title, desc, Icon }) => (
+          // Radios reales (sr-only): funcionan con Tab + flechas (spec 012).
+          <label
+            key={value}
+            className={`flex items-start gap-3 border-2 rounded-lg p-4 cursor-pointer transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-black has-[:focus-visible]:ring-offset-2 ${
+              method === value ? 'border-black bg-neutral-50' : 'border-neutral-200 hover:border-neutral-400'
+            }`}
+          >
+            <input
+              type="radio"
+              name="payment-method"
+              value={value}
+              checked={method === value}
+              onChange={() => onChange(value)}
+              className="sr-only"
+            />
+            <Icon size={22} aria-hidden="true" className="mt-0.5 flex-shrink-0 text-black" />
+            <span>
+              <span className="block font-oswald text-base uppercase text-black">{title}</span>
+              <span className="block font-roboto text-xs text-neutral-600">{desc}</span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function DeunaPanel({ amount, shortId }: { amount: number; shortId: string }) {
+  const amountText = amount.toFixed(2);
+  const linkActive = isDeunaLinkActive();
+
+  const copyAmount = async () => {
+    try {
+      await navigator.clipboard.writeText(amountText);
+      toast.success(`Monto copiado: $${amountText}`);
+    } catch {
+      toast.info(`Copia el monto manualmente: $${amountText}`);
+    }
+  };
+
+  return (
+    <section aria-labelledby="deuna-titulo" className="border-2 border-neutral-900 rounded-lg p-6 md:p-8">
+      <h2 id="deuna-titulo" className="font-oswald text-2xl uppercase mb-6 text-black">Pagar con Deuna</h2>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+        <figure className="flex flex-col items-center">
+          {/* eslint-disable-next-line @next/next/no-img-element -- imagen local fija; migración a next/image fuera de esta spec */}
+          <img
+            src={DEUNA_STATIC.qrImageSrc}
+            alt={`Código QR de Deuna para pagar a ${DEUNA_STATIC.holderName}`}
+            width={240}
+            height={240}
+            className="w-60 h-60 border border-neutral-200 rounded"
+          />
+          <figcaption className="mt-2 font-roboto text-xs font-bold uppercase tracking-widest text-neutral-700">
+            {DEUNA_STATIC.holderName}
+          </figcaption>
+        </figure>
+
+        <div className="space-y-5">
+          <div>
+            <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-600 mb-1">Monto exacto a ingresar</p>
+            <div className="flex items-center gap-3">
+              <p className="font-oswald text-4xl text-black">${amountText}</p>
+              <button
+                type="button"
+                onClick={copyAmount}
+                className="inline-flex items-center gap-1.5 border border-black px-3 py-2 font-roboto text-[10px] font-bold uppercase tracking-widest hover:bg-black hover:text-white transition"
+              >
+                <Copy size={12} aria-hidden="true" /> Copiar monto
+              </button>
+            </div>
+          </div>
+
+          {linkActive && (
+            <a
+              href={DEUNA_STATIC.payLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center gap-2 w-full bg-brand text-white py-4 font-roboto text-xs font-bold uppercase tracking-[0.2em] hover:bg-brand-dark transition"
+            >
+              Abrir Deuna <ExternalLink size={14} aria-hidden="true" />
+              <span className="sr-only">(se abre en otra pestaña)</span>
+            </a>
+          )}
+
+          <ol className="space-y-2 font-roboto text-sm text-neutral-800 list-decimal pl-5">
+            <li>
+              {linkActive
+                ? 'Escanea el QR con la app Deuna o, si estás en el celular, toca "Abrir Deuna".'
+                : 'Escanea el QR con la app Deuna.'}
+            </li>
+            <li>
+              Ingresa <strong>exactamente ${amountText}</strong>.
+            </li>
+            <li>
+              Si la app te deja escribir una descripción, pon <strong>Orden #{shortId}</strong>.
+            </li>
+            <li>Paga y guarda la captura del comprobante en tu teléfono.</li>
+            <li>Envíanos la foto por WhatsApp y anota tu número de comprobante abajo.</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function TransferPanel({ amount }: { amount: number }) {
+  const rows: [string, string, boolean?][] = [
+    ['Banco', BANK_TRANSFER.bank],
+    ['Tipo de cuenta', BANK_TRANSFER.accountType],
+    ['Número de cuenta', BANK_TRANSFER.accountNumber, true],
+    ['Titular', BANK_TRANSFER.holder],
+    ['Cédula', BANK_TRANSFER.holderId, true],
+    ['Monto', `$${amount.toFixed(2)}`, true],
+  ];
+
+  return (
+    <section aria-labelledby="transfer-titulo" className="border-2 border-yellow-300 rounded-lg p-6 md:p-8 bg-yellow-50">
+      <h2 id="transfer-titulo" className="font-oswald text-2xl uppercase mb-6 text-yellow-900">Datos para transferencia</h2>
+      <dl className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-roboto text-sm">
+        {rows.map(([label, value, mono]) => (
+          <div key={label}>
+            <dt className="text-[10px] uppercase tracking-widest text-yellow-800 mb-1">{label}</dt>
+            <dd className={`font-bold text-yellow-950 ${mono ? 'font-mono' : ''}`}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-6 font-roboto text-xs text-yellow-900">
+        Realiza la transferencia en la app o web de tu banco, guarda la captura del comprobante y continúa con los pasos de abajo.
+      </p>
+    </section>
+  );
+}
+
+function ProofForm({
+  orderId,
+  shortId,
+  amount,
+  method,
+  onSuccess,
+}: {
+  orderId: string;
+  shortId: string;
+  amount: number;
+  method: Method;
+  onSuccess: () => void;
+}) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [transactionCode, setTransactionCode] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [showOptionalUpload, setShowOptionalUpload] = useState(false);
 
   // Libera la URL temporal de la vista previa al cambiarla o salir.
   useEffect(() => {
@@ -42,273 +318,205 @@ function Payment() {
   }, [preview]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files?.[0]) {
-      const selectedFile = e.target.files[0];
-      setFile(selectedFile);
-      setPreview(URL.createObjectURL(selectedFile));
+    const selected = e.target.files?.[0];
+    if (!selected) return;
+    if (selected.size > 5 * 1024 * 1024) {
+      toast.error('La imagen supera los 5MB. Elige una más liviana.');
+      e.target.value = '';
+      return;
     }
+    setFile(selected);
+    setPreview(URL.createObjectURL(selected));
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    if (!file) return;
-
+    if (!transactionCode.trim() && !file) {
+      toast.error('Por favor ingresa el número de comprobante o referencia bancaria');
+      return;
+    }
     setLoading(true);
 
     try {
       const formData = new FormData();
-      formData.append('file', file);
-      if (transactionCode) {
-        formData.append('transaction_code', transactionCode);
+      if (file) {
+        formData.append('file', file);
+      }
+      if (transactionCode.trim()) {
+        formData.append('transaction_code', transactionCode.trim());
       }
 
-      const res = await apiFetch(
-        `/payments/upload-evidence/${id}`,
-        {
-          method: 'POST',
-          body: formData,
-        }
-      );
+      const res = await apiFetch(`/payments/upload-evidence/${orderId}`, {
+        method: 'POST',
+        body: formData,
+      });
 
-      if (res.ok) {
-        setSubmitted(true);
-        setTimeout(() => {
-          router.push(`/orders/${id}`);
-        }, 3000);
-      } else {
-        toast.error('Error al enviar el comprobante');
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.message || 'Error al registrar el pago');
       }
+
+      toast.success('¡Pago registrado con éxito!');
+      onSuccess();
+      setTimeout(() => router.push(`/orders/${orderId}`), 2500);
     } catch (error) {
-      console.error(error);
-      toast.error('Error al procesar la solicitud');
+      toast.error(errorMessage(error, 'Error al registrar el comprobante'));
     } finally {
       setLoading(false);
     }
   };
 
+  const methodName = method === 'deuna' ? 'Deuna' : 'Transferencia Banco Pichincha';
+  const waText = encodeURIComponent(
+    `Hola Buuh! 👋 Acabo de realizar el pago de mi orden #${shortId} por $${amount.toFixed(
+      2
+    )} mediante ${methodName}.${
+      transactionCode.trim() ? ` Código/Ref de comprobante: ${transactionCode.trim()}.` : ''
+    } Adjunto la imagen de mi comprobante.`
+  );
+  const waUrl = `https://wa.me/593993447232?text=${waText}`;
+
   return (
-    <div className="flex-grow flex flex-col">
+    <section aria-labelledby="comprobante-seccion" className="border-t border-neutral-200 pt-10">
+      <h2 id="comprobante-seccion" className="font-oswald text-2xl uppercase mb-2 text-black">
+        Confirmar y Registrar Pago
+      </h2>
+      <p className="font-roboto text-sm text-neutral-600 mb-8">
+        Envíanos la foto del comprobante a WhatsApp y registra tu número de comprobante aquí para procesar tu orden.
+      </p>
 
-      <section className="pt-16 pb-20 px-6 md:px-12 max-w-4xl mx-auto w-full flex-grow">
-        {/* BREADCRUMB */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          className="flex items-center gap-2 mb-8 font-roboto text-xs text-neutral-500 uppercase tracking-widest"
-        >
-          <Link href={`/orders/${id}`} className="hover:text-black transition flex items-center gap-2">
-            <ArrowLeft size={16} />
-            Volver a la Orden
-          </Link>
-        </motion.div>
-
-        {submitted ? (
-          /* PANTALLA DE ÉXITO */
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="max-w-2xl mx-auto text-center py-20"
-          >
-            <div className="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-              <CheckCircle size={48} className="text-green-600" />
-            </div>
-            <h1 className="font-oswald text-4xl uppercase mb-4">¡Comprobante Recibido!</h1>
-            <p className="font-roboto text-neutral-600 mb-4 text-lg">
-              Hemos recibido tu comprobante de pago. Nuestro equipo lo verificará en las próximas horas.
+      {/* PASO 1: ENVIAR POR WHATSAPP */}
+      <div className="bg-emerald-50 border-2 border-emerald-300 rounded-xl p-6 mb-8 shadow-sm">
+        <div className="flex items-start gap-4">
+          <div className="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-lg flex-shrink-0">
+            1
+          </div>
+          <div className="flex-1">
+            <h3 className="font-oswald text-xl uppercase text-emerald-950 mb-1">
+              Envía la captura de tu comprobante por WhatsApp
+            </h3>
+            <p className="font-roboto text-xs text-emerald-800 mb-4 leading-relaxed">
+              Toca el botón para abrir nuestro WhatsApp oficial <strong>(+593 99 344 7232)</strong> con el detalle de tu orden <strong>#{shortId}</strong>. Adjunta la foto o captura del comprobante en el chat.
             </p>
-            <p className="font-roboto text-neutral-500 mb-8">
-              Serás notificado por email cuando confirmemos tu pago.
-            </p>
-            <Link
-              href={`/orders/${id}`}
-              className="inline-block bg-black text-white px-8 py-3 font-oswald text-sm uppercase hover:bg-neutral-800 transition"
+            <a
+              href={waUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-3 w-full sm:w-auto bg-[#25D366] hover:bg-[#20ba5a] text-white px-6 py-3.5 rounded-lg font-roboto text-xs font-bold uppercase tracking-wider transition shadow hover:shadow-md"
             >
-              Ir a mis órdenes
-            </Link>
-          </motion.div>
-        ) : (
-          /* FORMULARIO DE PAGO */
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
-            <h1 className="font-oswald text-4xl uppercase mb-12 text-black">
-              Subir Comprobante de Pago
-            </h1>
+              <MessageCircle size={18} />
+              Enviar Comprobante a WhatsApp
+              <ExternalLink size={14} />
+            </a>
+          </div>
+        </div>
+      </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-              {/* FORMULARIO */}
-              <div className="lg:col-span-2">
-                <form onSubmit={handleSubmit} className="space-y-8">
-                  {/* CÓDIGO DE TRANSACCIÓN */}
-                  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>
-                    <label htmlFor="transaction-code" className="block font-oswald text-lg uppercase mb-4">
-                      Referencia o Código de Transacción
-                      <span className="text-neutral-700 text-xs"> (opcional)</span>
-                    </label>
-                    <input
-                      id="transaction-code"
-                      type="text"
-                      value={transactionCode}
-                      onChange={(e) => setTransactionCode(e.target.value)}
-                      placeholder="Ej: TRF2024001234"
-                      className="w-full border border-neutral-300 px-5 py-4 rounded font-roboto text-sm focus:outline-none focus:border-black focus:ring-1 focus:ring-black"
-                    />
-                    <p className="font-roboto text-[10px] text-neutral-500 mt-2 uppercase tracking-widest">
-                      Si tu banco proporciona un código o referencia, inclúyelo aquí
-                    </p>
-                  </motion.div>
-
-                  {/* CARGA DE ARCHIVO */}
-                  <motion.div
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.2 }}
-                  >
-                    <p id="comprobante-titulo" className="block font-oswald text-lg uppercase mb-4 text-black">
-                      Comprobante de Pago *
-                    </p>
-                    {/* El input es sr-only (no `hidden`): sigue siendo enfocable con Tab y
-                        el label muestra el foco con focus-within (spec 012). */}
-                    <label className="flex flex-col items-center justify-center border-2 border-dashed border-neutral-300 rounded-lg p-8 cursor-pointer hover:border-black hover:bg-neutral-50 transition focus-within:border-black focus-within:ring-2 focus-within:ring-black focus-within:ring-offset-2">
-                      <input
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif"
-                        onChange={handleFileChange}
-                        className="sr-only"
-                        aria-labelledby="comprobante-titulo"
-                        aria-describedby="comprobante-ayuda"
-                        required
-                      />
-                      <svg
-                        aria-hidden="true"
-                        className="w-12 h-12 text-neutral-500 mb-2"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                      >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={1.5}
-                          d="M12 4v16m8-8H4"
-                        />
-                      </svg>
-                      <p className="font-oswald text-sm uppercase text-neutral-700">
-                        {file ? 'Cambiar comprobante' : 'Haz clic para elegir tu comprobante'}
-                      </p>
-                      <p id="comprobante-ayuda" className="font-roboto text-xs text-neutral-500 mt-1">
-                        {file ? `Seleccionado: ${file.name}` : 'Imagen PNG, JPG o WEBP (máx. 5MB)'}
-                      </p>
-                    </label>
-                  </motion.div>
-
-                  {/* PREVIEW */}
-                  {preview && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="border border-green-200 rounded-lg p-4 bg-green-50"
-                    >
-                      <p className="font-oswald text-sm uppercase mb-3 text-green-800">Vista Previa</p>
-                      <img
-                        src={preview}
-                        alt="Comprobante"
-                        className="w-full h-80 object-contain rounded"
-                      />
-                    </motion.div>
-                  )}
-
-                  {/* BOTÓN ENVÍO */}
-                  <motion.button
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.3 }}
-                    type="submit"
-                    disabled={!file || loading}
-                    className="w-full bg-black text-white py-4 font-oswald text-sm uppercase tracking-wider hover:bg-neutral-800 disabled:opacity-50 disabled:cursor-not-allowed transition"
-                  >
-                    {loading ? 'Enviando Comprobante...' : 'Enviar Comprobante'}
-                  </motion.button>
-                </form>
-              </div>
-
-              {/* BARRA LATERAL CON DATOS BANCARIOS */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 }}
-                className="space-y-6 h-fit"
-              >
-                {/* INSTRUCCIONES */}
-                <div className="border border-blue-200 rounded-lg p-6 bg-blue-50">
-                  <h3 className="font-oswald text-lg uppercase mb-4 text-blue-800">¿Qué es un comprobante?</h3>
-                  <p className="font-roboto text-xs leading-relaxed text-blue-900">
-                    Captura de pantalla o foto del comprobante que genera tu banco después de hacer la transferencia. Incluye fecha, hora y concepto.
-                  </p>
-                </div>
-
-                {/* DATOS BANCARIOS */}
-                <div className="border-2 border-yellow-300 rounded-lg p-6 bg-yellow-50">
-                  <h3 className="font-oswald text-lg uppercase mb-4 text-yellow-800">Datos Bancarios</h3>
-                  <div className="space-y-4 font-roboto text-xs">
-                    <div>
-                      <p className="uppercase tracking-widest text-yellow-700 mb-1">Banco</p>
-                      <p className="font-bold text-yellow-900">{BANK_INFO.bank}</p>
-                    </div>
-                    <div>
-                      <p className="uppercase tracking-widest text-yellow-700 mb-1">Tipo de Cuenta</p>
-                      <p className="font-bold text-yellow-900">{BANK_INFO.accountType}</p>
-                    </div>
-                    <div>
-                      <p className="uppercase tracking-widest text-yellow-700 mb-1">Número de Cuenta</p>
-                      <p className="font-bold text-yellow-900 font-mono text-sm">{BANK_INFO.account}</p>
-                    </div>
-                    <div className="border-t border-yellow-200 pt-4">
-                      <p className="uppercase tracking-widest text-yellow-700 mb-1">Titular</p>
-                      <p className="font-bold text-yellow-900">{BANK_INFO.holder}</p>
-                    </div>
-                    <div>
-                      <p className="uppercase tracking-widest text-yellow-700 mb-1">Cédula</p>
-                      <p className="font-bold text-yellow-900 font-mono text-sm">{BANK_INFO.id}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* PASOS */}
-                <div className="border border-neutral-200 rounded-lg p-6">
-                  <h3 className="font-oswald text-lg uppercase mb-4 text-black">Pasos</h3>
-                  <ol className="space-y-3 font-roboto text-xs">
-                    <li className="flex gap-3">
-                      <span className="flex-shrink-0 w-6 h-6 bg-black text-white rounded-full flex items-center justify-center font-bold text-[10px]">
-                        1
-                      </span>
-                      <span className="pt-0.5 text-black">Realiza la transferencia a la cuenta anterior</span>
-                    </li>
-                    <li className="flex gap-3">
-                      <span className="flex-shrink-0 w-6 h-6 bg-black text-white rounded-full flex items-center justify-center font-bold text-[10px]">
-                        2
-                      </span>
-                      <span className="pt-0.5 text-black">Tu banco mostrará un comprobante</span>
-                    </li>
-                    <li className="flex gap-3">
-                      <span className="flex-shrink-0 w-6 h-6 bg-black text-white rounded-full flex items-center justify-center font-bold text-[10px]">
-                        3
-                      </span>
-                      <span className="pt-0.5 text-black">Captura una foto o pantalla</span>
-                    </li>
-                    <li className="flex gap-3">
-                      <span className="flex-shrink-0 w-6 h-6 bg-black text-white rounded-full flex items-center justify-center font-bold text-[10px]">
-                        4
-                      </span>
-                      <span className="pt-0.5 text-black">Sube el archivo arriba</span>
-                    </li>
-                  </ol>
-                </div>
-              </motion.div>
+      {/* PASO 2: INGRESAR NÚMERO DE COMPROBANTE */}
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="border border-neutral-300 rounded-xl p-6 bg-white shadow-sm">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="w-10 h-10 rounded-full bg-black text-white flex items-center justify-center font-bold text-lg flex-shrink-0">
+              2
             </div>
-          </motion.div>
-        )}
-      </section>
+            <div>
+              <label htmlFor="transaction-code" className="block font-oswald text-xl uppercase text-black">
+                Número o Referencia del Comprobante *
+              </label>
+              <p className="font-roboto text-xs text-neutral-600 mt-1">
+                Ingresa el número de documento, autorización o transacción que aparece en tu comprobante.
+              </p>
+            </div>
+          </div>
 
-    </div>
+          <input
+            id="transaction-code"
+            type="text"
+            required
+            value={transactionCode}
+            onChange={(e) => setTransactionCode(e.target.value)}
+            placeholder={method === 'deuna' ? 'Ej: 123456789 o código de aprobación' : 'Ej: TRF2026... o número de transacción'}
+            className="w-full border-2 border-neutral-300 px-5 py-4 rounded-lg font-roboto text-base focus:outline-none focus:border-black transition"
+          />
+        </div>
+
+        {/* OPCIONAL: SUBIR IMAGEN DIRECTA */}
+        <div className="border border-dashed border-neutral-300 rounded-xl p-4 bg-neutral-50">
+          <button
+            type="button"
+            onClick={() => setShowOptionalUpload(!showOptionalUpload)}
+            className="text-left w-full font-roboto text-xs font-medium text-neutral-600 hover:text-black flex justify-between items-center"
+          >
+            <span>📎 ¿Deseas adjuntar la foto aquí también? (Opcional)</span>
+            <span className="text-xs uppercase font-bold text-neutral-500">{showOptionalUpload ? 'Ocultar' : 'Mostrar'}</span>
+          </button>
+
+          {showOptionalUpload && (
+            <div className="mt-4 pt-4 border-t border-neutral-200">
+              <label className="flex flex-col items-center justify-center border-2 border-dashed border-neutral-300 rounded-lg p-6 cursor-pointer hover:border-black hover:bg-white transition">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleFileChange}
+                  className="sr-only"
+                />
+                <p className="font-oswald text-xs uppercase text-neutral-700">
+                  {file ? 'Cambiar imagen' : 'Seleccionar foto de comprobante (opcional)'}
+                </p>
+                <p className="font-roboto text-[11px] text-neutral-500 mt-1">
+                  {file ? `Archivo: ${file.name}` : 'PNG, JPG o WEBP (máx. 5MB)'}
+                </p>
+              </label>
+
+              {preview && (
+                <div className="mt-4 border border-green-200 rounded-lg p-3 bg-green-50">
+                  <p className="font-oswald text-xs uppercase mb-2 text-green-800">Vista Previa</p>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- blob local */}
+                  <img src={preview} alt="Vista previa" className="w-full h-48 object-contain rounded" />
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* BOTÓN REGISTRAR */}
+        <button
+          type="submit"
+          disabled={(!transactionCode.trim() && !file) || loading}
+          className="w-full bg-black text-white py-4 px-6 rounded-lg font-oswald text-base uppercase tracking-wider hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-lg"
+        >
+          {loading ? 'Registrando pago...' : 'Registrar Pago'}
+        </button>
+
+        <p className="text-center font-roboto text-xs text-neutral-500">
+          Al registrar tu comprobante, tu orden pasará a estado de verificación. Te notificaremos cuando esté confirmada.
+        </p>
+      </form>
+    </section>
+  );
+}
+
+function SuccessMessage({ orderId }: { orderId: string }) {
+  return (
+    <motion.div
+      role="status"
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      className="max-w-2xl mx-auto text-center py-20"
+    >
+      <div className="w-24 h-24 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
+        <CheckCircle size={48} className="text-green-700" aria-hidden="true" />
+      </div>
+      <h1 className="font-oswald text-4xl uppercase mb-4 text-black">¡Pago Registrado!</h1>
+      <p className="font-roboto text-neutral-600 mb-6 text-base leading-relaxed">
+        Hemos registrado tu número de comprobante. En cuanto nuestro equipo verifique tu pago en WhatsApp o en la cuenta bancaria, prepararemos el envío de tus prendas.
+      </p>
+      <Link
+        href={`/orders/${orderId}`}
+        className="inline-block bg-black text-white px-8 py-4 font-oswald text-sm uppercase hover:bg-neutral-800 transition rounded shadow"
+      >
+        Ver Estado de Mi Orden
+      </Link>
+    </motion.div>
   );
 }

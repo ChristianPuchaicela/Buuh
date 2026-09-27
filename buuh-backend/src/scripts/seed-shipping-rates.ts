@@ -11,12 +11,12 @@ async function seedDatabase() {
   const dataSource = app.get(DataSource);
 
   try {
-    console.log('🚚 Iniciando seed de tarifas de envío...');
+    console.log('Iniciando seed de tarifas de envío...');
 
     const repository = dataSource.getRepository(ShippingRate);
 
     // 1. Limpiar tarifas existentes para evitar duplicados
-    await repository.delete({});
+    await repository.clear();
     console.log('✓ Tarifas previas eliminadas');
 
     // 2. Preparar los datos

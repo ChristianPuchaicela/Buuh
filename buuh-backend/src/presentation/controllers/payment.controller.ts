@@ -29,6 +29,7 @@ async verifyPayment(
 @UseInterceptors(
   FileInterceptor('file', {
     fileFilter: (req, file, cb) => {
+      if (!file) return cb(null, true);
       if (!file.mimetype.startsWith('image/')) {
         return cb(
           new BadRequestException('Only image files are allowed'),
@@ -45,10 +46,10 @@ async verifyPayment(
 async uploadEvidence(
   @Request() req,
   @Param('orderId') orderId: string,
-  @UploadedFile() file: Express.Multer.File,
-  @Body('transaction_code') transactionCode: string,
+  @UploadedFile() file: Express.Multer.File | undefined,
+  @Body('transaction_code') transactionCode?: string,
 ) {
-  return this.uploadUseCase.execute(orderId, req.user.id, file, transactionCode);
+  return this.uploadUseCase.execute(orderId, req.user.id, file, transactionCode || '');
 }
 
 

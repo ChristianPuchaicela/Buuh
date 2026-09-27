@@ -95,4 +95,21 @@ describe('UploadPaymentEvidenceUseCase', () => {
     expect(queryRunner.commitTransaction).toHaveBeenCalled();
     expect(result.s3_key).toBe('s3-key-123');
   });
+
+  it('moves the order to VERIFYING_PAYMENT when only transaction code is provided without file', async () => {
+    const order = {
+      id: 'order-1',
+      status: OrderStatus.PENDING_PAYMENT,
+      user: { id: 'user-1' },
+      total_amount: 50,
+    };
+    queryRunner.manager.findOne.mockResolvedValue(order);
+
+    const result = await useCase.execute('order-1', 'user-1', undefined, 'TX-12345');
+
+    expect(s3Service.uploadFile).not.toHaveBeenCalled();
+    expect(order.status).toBe(OrderStatus.VERIFYING_PAYMENT);
+    expect(queryRunner.commitTransaction).toHaveBeenCalled();
+    expect(result.s3_key).toBe('whatsapp-comprobante');
+  });
 });

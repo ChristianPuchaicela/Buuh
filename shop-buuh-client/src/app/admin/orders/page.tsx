@@ -334,8 +334,31 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
 
                 {order.status === 'VERIFYING_PAYMENT' && (
                   <div className="space-y-4">
+                    {order.payments && order.payments.length > 0 && (
+                      <div className="bg-white rounded-lg p-3 border border-orange-200 text-xs font-roboto space-y-2">
+                        <p className="font-bold text-orange-950 uppercase font-oswald text-xs tracking-wider">
+                          Comprobante registrado por el cliente
+                        </p>
+                        {order.payments.map((p, idx) => (
+                          <div key={p.id || idx} className="border-t border-orange-100 pt-1.5 space-y-1">
+                            <p className="text-neutral-700">
+                              <span className="font-semibold text-black">Código / Referencia:</span>{' '}
+                              <span className="font-mono bg-orange-100 px-2 py-0.5 rounded text-orange-950 font-bold text-sm">
+                                {p.external_reference || 'Sin código'}
+                              </span>
+                            </p>
+                            {p.evidence?.user_note && (
+                              <p className="text-neutral-600">
+                                <span className="font-semibold text-neutral-800">Estado de evidencia:</span>{' '}
+                                <span className="text-emerald-700 font-medium">{p.evidence.user_note}</span>
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
                     <p className="font-roboto text-xs sm:text-sm text-orange-800">
-                      Confirma que recibiste el pago en tu cuenta bancaria.
+                      Verifica que el número coincida con la transferencia bancaria o mensaje de WhatsApp antes de aprobar.
                     </p>
                     <button
                       onClick={() => handleUpdateStatus('PAID')}

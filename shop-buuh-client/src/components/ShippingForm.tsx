@@ -3,6 +3,7 @@
 import { useEffect, useId, useState } from 'react';
 import { motion } from 'framer-motion';
 import { apiJson, errorMessage } from '@/lib/api';
+import { useAuthStore } from '@/store/auth.store';
 import type { ShippingAddress } from '@/types/order';
 
 type TextField = 'full_name' | 'email' | 'phone' | 'street_address' | 'reference' | 'postal_code';
@@ -128,6 +129,43 @@ export default function ShippingForm({ formId, onSubmit, onCostChange, disabled 
       setErrors((prev) => ({ ...prev, city: errorMessage(err, 'No se pudo calcular el costo de envío') }));
     }
   };
+
+  const user = useAuthStore((s) => s.user);
+
+  // Restaurar datos guardados antes de iniciar sesión o autocompletar con usuario autenticado
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem('buuh-pending-address');
+      if (saved) {
+        const parsed = JSON.parse(saved) as ShippingAddress;
+        setValues({
+          full_name: parsed.full_name || '',
+          email: parsed.email || '',
+          phone: parsed.phone || '',
+          street_address: parsed.street_address || '',
+          reference: parsed.reference || '',
+          postal_code: parsed.postal_code || '',
+        });
+        if (parsed.province) {
+          setProvince(parsed.province);
+          loadCities(parsed.province);
+          if (parsed.city) {
+            setCity(parsed.city);
+            loadCost(parsed.province, parsed.city);
+          }
+        }
+        return;
+      }
+    } catch {}
+
+    if (user) {
+      setValues((prev) => ({
+        ...prev,
+        full_name: prev.full_name || user.full_name || '',
+        email: prev.email || user.email || '',
+      }));
+    }
+  }, [user]);
 
   const clearErrorIfFixed = (field: Field, value: string) => {
     if (errors[field] && !validateField(field, value)) {
