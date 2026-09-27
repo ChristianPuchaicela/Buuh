@@ -2,256 +2,234 @@
 
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { Sparkles, ArrowRight, Instagram, Compass, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Sparkles, RefreshCw, Scissors, ShieldCheck, Instagram } from 'lucide-react';
 
 export default function StorySection() {
   return (
-    <section id="historia" className="w-full bg-neutral-950 text-white py-24 md:py-36 px-6 md:px-12 border-t border-neutral-900 relative overflow-hidden">
-      {/* Glow ambiental sutil */}
-      <div 
-        className="absolute top-0 right-0 w-[500px] h-[500px] bg-brand/10 rounded-full blur-[140px] pointer-events-none" 
-        aria-hidden="true" 
-      />
-      <div 
-        className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-white/[0.02] rounded-full blur-[120px] pointer-events-none" 
-        aria-hidden="true" 
-      />
+    <section id="historia" className="w-full bg-[#FAF9F6] text-neutral-900 py-20 md:py-28 px-6 md:px-12 border-t border-neutral-200/80 relative overflow-hidden">
+      <div className="max-w-7xl mx-auto">
 
-      <div className="max-w-7xl mx-auto relative z-10">
-        
-        {/* --- HEADER EDITORIAL --- */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end mb-20 gap-8 border-b border-neutral-800 pb-12">
-          <div>
-            <motion.div 
-              initial={{ opacity: 0, y: 15 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              className="flex items-center gap-3 mb-4"
-            >
-              <span className="w-2 h-2 rounded-full bg-brand animate-pulse" />
-              <span className="font-roboto text-[10px] md:text-xs tracking-[0.35em] text-neutral-400 uppercase font-bold">
-                Manifiesto & Horizonte • Quito, Ecuador
-              </span>
-            </motion.div>
+        {/* --- ENCABEZADO MINIMALISTA --- */}
+        <div className="max-w-3xl mb-16 md:mb-20">
+          {/* <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-neutral-200/70 text-neutral-700 font-roboto text-[10px] md:text-xs font-bold uppercase tracking-[0.25em] mb-4"
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-brand" />
+            Nuestra Historia & Horizonte • Quito, Ecuador
+          </motion.div> */}
 
-            <motion.h2 
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.1 }}
-              className="font-oswald text-4xl sm:text-6xl md:text-7xl uppercase tracking-tight text-white leading-[0.95]"
-            >
-              De la Curaduría Vintage <br />
-              <span className="text-neutral-500">a Nuestra Marca Propia.</span>
-            </motion.h2>
-          </div>
+          <motion.h2
+            initial={{ opacity: 0, y: 18 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.1 }}
+            className="font-oswald text-4xl sm:text-5xl md:text-6xl uppercase tracking-tight text-black leading-[0.95]"
+          >
+            De Rescatar Piezas <br />
+            <span className="text-neutral-500">a Crear Nuestra Marca Propia.</span>
+          </motion.h2>
 
-          <motion.div 
-            initial={{ opacity: 0 }}
-            whileInView={{ opacity: 1 }}
+          <motion.p
+            initial={{ opacity: 0, y: 15 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ delay: 0.2 }}
-            className="max-w-md text-left md:text-right"
+            className="font-roboto text-sm md:text-base text-neutral-600 mt-6 leading-relaxed font-light"
           >
-            <p className="font-oswald text-xl md:text-2xl uppercase tracking-wide text-neutral-300 italic mb-2">
-              «La ropa no muere, solo cambia de alma.»
-            </p>
-            <p className="font-roboto text-xs text-neutral-500 tracking-wider uppercase">
-              Economía circular con estándar internacional de diseño.
-            </p>
-          </motion.div>
+            Cada prenda de <strong className="text-black font-semibold">Second Life</strong> nos enseñó qué hace que la ropa dure décadas.
+            Hoy trasladamos ese aprendizaje a la creación de nuestras propias colecciones de diseño de autor hechas en Ecuador.
+          </motion.p>
         </div>
 
-        {/* --- LOS DOS CAPÍTULOS (HISTORIA & VISIÓN) --- */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 mb-24">
-          
-          {/* CAPÍTULO 01: EL ORIGEN */}
-          <motion.div 
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
+        {/* --- GRID PRINCIPAL: FOTO EDITORIAL + 2 ETAPAS CLAVE --- */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch mb-16">
+
+          {/* IMAGEN EDITORIAL (5 Columnas) */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96 }}
+            whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.6 }}
-            className="bg-neutral-900/60 border border-neutral-800 p-8 md:p-12 rounded-2xl flex flex-col justify-between hover:border-neutral-700 transition-colors relative group"
+            transition={{ duration: 0.7 }}
+            className="lg:col-span-5 relative rounded-2xl overflow-hidden bg-neutral-200 shadow-lg min-h-[380px] lg:min-h-full group"
           >
-            <div>
-              <div className="flex items-center justify-between mb-8">
-                <span className="font-roboto text-[10px] font-black uppercase tracking-[0.3em] px-3 py-1 bg-neutral-800 text-neutral-300 rounded-full">
-                  Capítulo 01 • El Origen
-                </span>
-                <span className="font-oswald text-neutral-600 text-3xl font-bold group-hover:text-neutral-400 transition-colors">
-                  01
-                </span>
-              </div>
-
-              <h3 className="font-oswald text-2xl md:text-3xl uppercase tracking-tight text-white mb-6">
-                Second Life: Rescatar la Historia en Quito
-              </h3>
-
-              <div className="space-y-4 font-roboto text-sm text-neutral-400 leading-relaxed font-light">
-                <p>
-                  <strong className="text-white font-medium">Buuh</strong> nació en Quito no como una simple tienda, sino como una respuesta consciente frente a la saturación del <em className="text-neutral-300 not-italic">fast fashion</em>. Nos negamos a aceptar que las prendas sean desechables.
-                </p>
-                <p>
-                  Así creamos <strong className="text-white font-medium">Second Life</strong>: una curaduría obsesiva de piezas vintage y pre-loved de alta gama. Cada prenda que llega a nuestras manos es inspeccionada, desinfectada y seleccionada por su silueta, su resistencia y su carácter único.
-                </p>
-                <p>
-                  Creemos que el verdadero lujo urbano es vestir una prenda irrepetible, con historia propia y sin impacto ambiental innecesario.
-                </p>
-              </div>
-            </div>
-
-            <div className="pt-8 mt-8 border-t border-neutral-800/80 flex flex-wrap gap-4 text-[10px] font-roboto uppercase tracking-widest text-neutral-500">
-              <span className="flex items-center gap-1.5 text-neutral-400">
-                <ShieldCheck size={14} className="text-brand" /> Curaduría 1 a 1
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/story-brand.jpg"
+              alt="Taller de diseño y prendas seleccionadas Buuh en Quito"
+              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+            <div className="absolute bottom-6 left-6 right-6 text-white">
+              <span className="bg-white/20 backdrop-blur-md px-3 py-1 rounded-full text-[9px] uppercase tracking-widest font-roboto font-bold">
+                Atelier Buuh • Quito
               </span>
-              <span>•</span>
-              <span>Prendas Irrepetibles</span>
-              <span>•</span>
-              <span>Moda Circular en Ecuador</span>
+              <p className="font-oswald text-xl sm:text-2xl uppercase mt-2 leading-tight">
+                «La ropa con propósito no caduca; evoluciona.»
+              </p>
             </div>
           </motion.div>
 
-          {/* CAPÍTULO 02: EL HORIZONTE */}
-          <motion.div 
-            initial={{ opacity: 0, y: 30 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.6, delay: 0.15 }}
-            className="bg-neutral-900/60 border border-neutral-800 p-8 md:p-12 rounded-2xl flex flex-col justify-between hover:border-brand/50 transition-colors relative group"
-          >
-            <div>
-              <div className="flex items-center justify-between mb-8">
-                <span className="font-roboto text-[10px] font-black uppercase tracking-[0.3em] px-3 py-1 bg-brand/20 text-white border border-brand/40 rounded-full">
-                  Capítulo 02 • El Destino
+          {/* LAS DOS ETAPAS (7 Columnas) */}
+          <div className="lg:col-span-7 flex flex-col justify-between gap-6">
+
+            {/* ETAPA 1: EL PRESENTE */}
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ duration: 0.5 }}
+              className="bg-white p-7 sm:p-9 rounded-2xl border border-neutral-200 shadow-sm hover:shadow-md transition-shadow"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <span className="inline-flex items-center gap-1.5 font-roboto text-[10px] font-black uppercase tracking-[0.25em] px-3 py-1 bg-neutral-100 text-neutral-800 rounded-full">
+                  <RefreshCw size={12} className="text-neutral-600" />
+                  01 • El Presente
                 </span>
-                <span className="font-oswald text-neutral-600 text-3xl font-bold group-hover:text-brand transition-colors">
-                  02
+                <span className="font-oswald text-xs uppercase tracking-widest text-neutral-600 font-bold">
+                  Curaduría Activa
                 </span>
               </div>
 
-              <h3 className="font-oswald text-2xl md:text-3xl uppercase tracking-tight text-white mb-6">
-                El Gran Objetivo: Nuestra Marca Propia
+              <h3 className="font-oswald text-2xl sm:text-3xl uppercase tracking-tight text-black mb-3">
+                Second Life: Moda Circular Exclusiva
               </h3>
 
-              <div className="space-y-4 font-roboto text-sm text-neutral-400 leading-relaxed font-light">
-                <p>
-                  La curaduría de <em className="text-neutral-300 not-italic">Second Life</em> ha sido nuestra mejor escuela. Al estudiar de cerca cientos de prendas de décadas pasadas, aprendimos exactamente qué hace que una pieza dure 20 años: los gramajes pesados, las costuras reforzadas y los cortes con propósito.
-                </p>
-                <p>
-                  Ese aprendizaje tiene un destino claro: <strong className="text-white font-medium">la creación de nuestra propia marca de ropa</strong>. Estamos trabajando en el desarrollo de nuestras propias colecciones de autor: cortes streetwear minimalistas, telas prémium y producción ética hecha íntegramente en Ecuador.
-                </p>
-                <p>
-                  Queremos demostrar que desde nuestro país podemos concebir ropa que compita con los más altos estándares globales del diseño contemporáneo.
-                </p>
-              </div>
-            </div>
-
-            <div className="pt-8 mt-8 border-t border-neutral-800/80 flex flex-wrap gap-4 text-[10px] font-roboto uppercase tracking-widest text-neutral-500">
-              <span className="flex items-center gap-1.5 text-neutral-400">
-                <Sparkles size={14} className="text-brand" /> Diseño de Autor
-              </span>
-              <span>•</span>
-              <span>Confección Textil Local</span>
-              <span>•</span>
-              <span>Streetwear Ecuatoriano</span>
-            </div>
-          </motion.div>
-
-        </div>
-
-        {/* --- PILARES DE LA TRANSICIÓN --- */}
-        <div className="mb-20">
-          <div className="text-center mb-12">
-            <p className="font-roboto text-[10px] uppercase tracking-[0.3em] text-neutral-400 font-bold mb-2">
-              Nuestra Filosofía
-            </p>
-            <h3 className="font-oswald text-3xl md:text-4xl uppercase text-white tracking-tight">
-              Los Tres Pilares de Buuh
-            </h3>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.1 }}
-              className="p-8 border border-neutral-800/80 bg-black/40 rounded-xl hover:border-neutral-700 transition"
-            >
-              <div className="w-12 h-12 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center mb-6">
-                <Compass size={22} className="text-neutral-300" />
-              </div>
-              <h4 className="font-oswald text-xl uppercase mb-3 text-white">01. Archivo & Estudio</h4>
-              <p className="font-roboto text-xs text-neutral-400 leading-relaxed font-light">
-                Rescatamos siluetas icónicas de los 80s, 90s y 2000s. Estudiamos su construcción textil para extraer la esencia del buen vestir.
+              <p className="font-roboto text-sm text-neutral-600 leading-relaxed font-light mb-6">
+                Rescatamos prendas en buen estado en Quito. Seleccionamos cada pieza 1 a 1 por la calidad de sus tejidos, cortes con carácter y siluetas atemporales.
               </p>
+
+              <div className="flex flex-wrap gap-2 text-[10px] font-roboto font-bold uppercase tracking-wider text-neutral-600">
+                <span className="bg-neutral-100 px-3 py-1.5 rounded-lg border border-neutral-200">Prendas Únicas</span>
+                <span className="bg-neutral-100 px-3 py-1.5 rounded-lg border border-neutral-200">Cero Desperdicio</span>
+                <span className="bg-neutral-100 px-3 py-1.5 rounded-lg border border-neutral-200">Inspección 1 a 1</span>
+              </div>
             </motion.div>
 
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
+            {/* ETAPA 2: EL DESTINO */}
+            <motion.div
+              initial={{ opacity: 0, x: 20 }}
+              whileInView={{ opacity: 1, x: 0 }}
               viewport={{ once: true }}
-              transition={{ delay: 0.2 }}
-              className="p-8 border border-neutral-800/80 bg-black/40 rounded-xl hover:border-neutral-700 transition"
+              transition={{ duration: 0.5, delay: 0.15 }}
+              className="bg-white p-7 sm:p-9 rounded-2xl border-2 border-neutral-900 shadow-sm hover:shadow-md transition-shadow relative"
             >
-              <div className="w-12 h-12 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center mb-6">
-                <ShieldCheck size={22} className="text-brand" />
+              <div className="flex items-center justify-between mb-4">
+                <span className="inline-flex items-center gap-1.5 font-roboto text-[10px] font-black uppercase tracking-[0.25em] px-3 py-1 bg-brand text-white rounded-full">
+                  <Sparkles size={12} />
+                  02 • El Destino
+                </span>
+                <span className="font-oswald text-xs uppercase tracking-widest text-brand font-bold">
+                  En Desarrollo
+                </span>
               </div>
-              <h4 className="font-oswald text-xl uppercase mb-3 text-white">02. Talento Local</h4>
-              <p className="font-roboto text-xs text-neutral-400 leading-relaxed font-light">
-                Creemos en los talleres, artesanos y costureros de Ecuador. Nuestra marca propia se producirá con salarios justos y manos ecuatorianas.
+
+              <h3 className="font-oswald text-2xl sm:text-3xl uppercase tracking-tight text-black mb-3">
+                Nuestra Marca Propia
+              </h3>
+
+              <p className="font-roboto text-sm text-neutral-600 leading-relaxed font-light mb-6">
+                Diseñamos nuestras propias colecciones con siluetas minimalistas contemporáneas, telas prémium de alto gramaje y confección ética realizada íntegramente en talleres locales.
               </p>
+
+              <div className="flex flex-wrap gap-2 text-[10px] font-roboto font-bold uppercase tracking-wider text-neutral-800">
+                <span className="bg-neutral-100 px-3 py-1.5 rounded-lg border border-neutral-300">Diseño de Autor</span>
+                <span className="bg-neutral-100 px-3 py-1.5 rounded-lg border border-neutral-300">Confección en Ecuador</span>
+                <span className="bg-neutral-100 px-3 py-1.5 rounded-lg border border-neutral-300">Ediciones Limitadas</span>
+              </div>
             </motion.div>
 
-            <motion.div 
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true }}
-              transition={{ delay: 0.3 }}
-              className="p-8 border border-neutral-800/80 bg-black/40 rounded-xl hover:border-neutral-700 transition"
-            >
-              <div className="w-12 h-12 rounded-lg bg-neutral-900 border border-neutral-800 flex items-center justify-center mb-6">
-                <Sparkles size={22} className="text-neutral-300" />
-              </div>
-              <h4 className="font-oswald text-xl uppercase mb-3 text-white">03. Atemporalidad</h4>
-              <p className="font-roboto text-xs text-neutral-400 leading-relaxed font-light">
-                Ni en Second Life ni en nuestra futura marca seguimos microtendencias efímeras. Creamos y curamos piezas hechas para resistir el tiempo.
-              </p>
-            </motion.div>
           </div>
         </div>
 
-        {/* --- BANNER INTERACTIVO / CTA --- */}
-        <motion.div 
-          initial={{ opacity: 0, scale: 0.98 }}
-          whileInView={{ opacity: 1, scale: 1 }}
+        {/* --- 3 PILARES CONCISOS (SIN TEXTO DE RELLENO) --- */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6 mb-16">
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            className="bg-white p-6 rounded-xl border border-neutral-200/80 flex items-center gap-4"
+          >
+            <div className="w-12 h-12 rounded-xl bg-neutral-100 flex items-center justify-center flex-shrink-0 text-neutral-900">
+              <RefreshCw size={22} />
+            </div>
+            <div>
+              <h4 className="font-oswald text-base uppercase font-bold text-black">Economía Circular</h4>
+              <p className="font-roboto text-xs text-neutral-500 mt-0.5">Extendemos la vida útil textil en Ecuador</p>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.1 }}
+            className="bg-white p-6 rounded-xl border border-neutral-200/80 flex items-center gap-4"
+          >
+            <div className="w-12 h-12 rounded-xl bg-neutral-100 flex items-center justify-center flex-shrink-0 text-brand">
+              <Scissors size={22} />
+            </div>
+            <div>
+              <h4 className="font-oswald text-base uppercase font-bold text-black">Manos Ecuatorianas</h4>
+              <p className="font-roboto text-xs text-neutral-500 mt-0.5">Producción ética y empleo local con salarios justos</p>
+            </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 15 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true }}
+            transition={{ delay: 0.2 }}
+            className="bg-white p-6 rounded-xl border border-neutral-200/80 flex items-center gap-4"
+          >
+            <div className="w-12 h-12 rounded-xl bg-neutral-100 flex items-center justify-center flex-shrink-0 text-neutral-900">
+              <ShieldCheck size={22} />
+            </div>
+            <div>
+              <h4 className="font-oswald text-base uppercase font-bold text-black">Atemporalidad</h4>
+              <p className="font-roboto text-xs text-neutral-500 mt-0.5">Ropa hecha para durar años, no temporadas</p>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* --- BARRA DE ACCIÓN Y REDES --- */}
+        <motion.div
+          initial={{ opacity: 0, y: 15 }}
+          whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="border border-neutral-800 bg-gradient-to-b from-neutral-900/80 to-black p-8 md:p-12 rounded-2xl flex flex-col md:flex-row items-center justify-between gap-8 text-center md:text-left"
+          className="flex flex-col sm:flex-row items-center justify-between gap-6 pt-10 border-t border-neutral-200"
         >
-          <div>
-            <h4 className="font-oswald text-2xl md:text-3xl uppercase tracking-tight text-white mb-2">
-              Sé parte del proceso desde el día uno
-            </h4>
-            <p className="font-roboto text-xs md:text-sm text-neutral-400 max-w-xl font-light">
-              Explora las piezas curadas de hoy y síguenos en redes para ver los avances, bocetos y primeros prototipos de nuestra marca propia.
-            </p>
-          </div>
+          <p className="font-roboto text-xs uppercase tracking-widest text-neutral-500 text-center sm:text-left">
+            Acompáñanos en la evolución de Buuh hacia nuestra marca propia.
+          </p>
 
-          <div className="flex flex-wrap items-center gap-4 justify-center">
-            <Link 
-              href="/products" 
-              className="inline-flex items-center gap-2 bg-white text-black px-7 py-3.5 font-roboto text-[11px] font-black uppercase tracking-[0.2em] rounded-sm hover:bg-neutral-200 transition-all group"
+          <div className="flex flex-wrap items-center gap-4">
+            <Link
+              href="/products"
+              className="inline-flex items-center gap-2 bg-black text-white px-7 py-3.5 rounded-lg font-roboto text-xs font-bold uppercase tracking-widest hover:bg-neutral-800 transition shadow-sm group"
             >
-              Ver Catálogo <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
+              Ver Catálogo
+              <ArrowRight size={14} className="group-hover:translate-x-1 transition-transform" />
             </Link>
 
-            <a 
+            <Link
+              href="/sell"
+              className="inline-flex items-center gap-2 bg-white text-black border border-neutral-300 px-6 py-3.5 rounded-lg font-roboto text-xs font-bold uppercase tracking-widest hover:bg-neutral-50 transition"
+            >
+              Vender mi Ropa
+            </Link>
+
+            <a
               href="https://www.instagram.com/shop.buuh/"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 border border-neutral-700 text-white px-7 py-3.5 font-roboto text-[11px] font-black uppercase tracking-[0.2em] rounded-sm hover:border-white transition-all"
+              aria-label="Instagram de Buuh"
+              className="inline-flex items-center gap-2 text-neutral-600 hover:text-black p-3 rounded-lg hover:bg-neutral-100 transition font-roboto text-xs font-bold uppercase tracking-wider"
             >
-              <Instagram size={14} /> @shop.buuh
+              <Instagram size={18} />
+              <span className="hidden sm:inline">Instagram</span>
             </a>
           </div>
         </motion.div>
