@@ -10,7 +10,7 @@ import { Roles } from 'src/infrastructure/auth/decorators/roles.decorator';
 import { ProductGender, UserRole } from 'src/domain/enums/app-enums';
 import { RolesGuard } from 'src/infrastructure/auth/guards/roles.guard';
 
-@Controller('products')
+@Controller(['productos', 'products'])
 export class ProductController {
   constructor(
     private readonly createProductUseCase: CreateProductUseCase,

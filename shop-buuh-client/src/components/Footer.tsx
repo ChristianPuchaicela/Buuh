@@ -19,16 +19,16 @@ export default function Footer() {
         {/* Explorar */}
         <div className="flex flex-col gap-5">
             <h2 className="font-oswald text-[11px] uppercase tracking-[0.3em] text-neutral-400 mb-2 font-bold">Explorar</h2>
-            <Link href="/products" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Novedades</Link>
+            <Link href="/productos" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Novedades</Link>
             <Link href="/#historia" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Nuestra Historia</Link>
-            <Link href="/products?category=mujer" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Catálogo Mujer</Link>
-            <Link href="/products?category=hombre" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Catálogo Hombre</Link>
+            <Link href="/productos?category=mujer" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Catálogo Mujer</Link>
+            <Link href="/productos?category=hombre" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Catálogo Hombre</Link>
         </div>
 
         {/* Soporte */}
         <div className="flex flex-col gap-5">
             <h2 className="font-oswald text-[11px] uppercase tracking-[0.3em] text-neutral-400 mb-2 font-bold">Soporte</h2>
-            <Link href="/profile/orders" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Rastrear Pedido</Link>
+            <Link href="/perfil/pedidos" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Rastrear Pedido</Link>
             <Link href="#" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Envíos y Devoluciones</Link>
             <Link href="#" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Preguntas Frecuentes</Link>
         </div>

@@ -16,6 +16,27 @@ export enum OrderStatus {
 export enum PaymentMethod {
   CREDIT_CARD = 'CREDIT_CARD',
   BANK_TRANSFER = 'BANK_TRANSFER',
+  DEUNA = 'DEUNA',
+}
+
+// Estado del pago en sí (independiente del estado de la orden). Spec 009.
+export enum PaymentStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  EXPIRED = 'EXPIRED',
+  FAILED = 'FAILED',
+}
+
+// Qué pasó con cada notificación (webhook) del proveedor de pagos. Spec 009.
+export enum PaymentEventType {
+  CONFIRMED = 'CONFIRMED',
+  DUPLICATE = 'DUPLICATE',
+  NOT_APPROVED = 'NOT_APPROVED',
+  UNKNOWN_REFERENCE = 'UNKNOWN_REFERENCE',
+  AMOUNT_MISMATCH = 'AMOUNT_MISMATCH',
+  PAID_ON_CANCELLED_ORDER = 'PAID_ON_CANCELLED_ORDER',
+  ORDER_ALREADY_PAID = 'ORDER_ALREADY_PAID',
+  INVALID_SIGNATURE = 'INVALID_SIGNATURE',
 }
 
 export enum AuditAction {

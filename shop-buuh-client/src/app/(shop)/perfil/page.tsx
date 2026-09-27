@@ -28,21 +28,21 @@ function Profile() {
     { 
       title: 'Mis Órdenes', 
       desc: 'Rastrea tus compras y revisa tu historial.', 
-      href: '/profile/orders', 
+      href: '/perfil/pedidos', 
       icon: <Package size={24} strokeWidth={1} />,
       delay: 0.1
     },
     { 
       title: 'Vender Ropa', 
       desc: 'Gestiona tus ventas y cotizaciones.', 
-      href: '/sell', 
+      href: '/vender', 
       icon: <TrendingUp size={24} strokeWidth={1} />,
       delay: 0.2
     },
     { 
       title: 'Wishlist', 
       desc: 'Tus piezas favoritas guardadas.', 
-      href: '/profile/wishlist', 
+      href: '/perfil/deseos', 
       icon: <Heart size={24} strokeWidth={1} />,
       delay: 0.3
     },

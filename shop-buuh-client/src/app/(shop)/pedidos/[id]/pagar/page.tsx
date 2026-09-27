@@ -46,7 +46,7 @@ function Payment() {
   // Se carga la orden para mostrar el monto exacto a pagar (spec 009, Fase 0).
   useEffect(() => {
     let cancelled = false;
-    apiJson<Order>(`/orders/${id}`)
+    apiJson<Order>(`/pedidos/${id}`)
       .then((data) => {
         if (cancelled) return;
         setOrder(data);
@@ -68,7 +68,7 @@ function Payment() {
     <div className="flex-grow flex flex-col">
       <section className="pt-32 pb-20 px-6 md:px-12 max-w-3xl mx-auto w-full flex-grow">
         <Link
-          href={`/orders/${id}`}
+          href={`/pedidos/${id}`}
           className="inline-flex items-center gap-2 mb-8 font-roboto text-xs text-neutral-500 uppercase tracking-widest hover:text-black transition"
         >
           <ArrowLeft size={16} aria-hidden="true" />
@@ -94,7 +94,7 @@ function Payment() {
         {status === 'not_found' && (
           <div className="py-20 text-center">
             <h1 className="font-oswald text-3xl uppercase mb-4 text-black">Orden no encontrada</h1>
-            <Link href="/profile/orders" className="inline-block bg-black text-white px-6 py-3 font-oswald text-sm uppercase">
+            <Link href="/perfil/pedidos" className="inline-block bg-black text-white px-6 py-3 font-oswald text-sm uppercase">
               Ver mis órdenes
             </Link>
           </div>
@@ -108,7 +108,7 @@ function Payment() {
             <p className="font-roboto text-sm text-neutral-600 mb-8">
               Estado actual: <strong>{STATUS_LABEL[order.status] ?? order.status}</strong>
             </p>
-            <Link href={`/orders/${id}`} className="inline-block bg-black text-white px-6 py-3 font-oswald text-sm uppercase">
+            <Link href={`/pedidos/${id}`} className="inline-block bg-black text-white px-6 py-3 font-oswald text-sm uppercase">
               Ver la orden
             </Link>
           </div>
@@ -346,7 +346,7 @@ function ProofForm({
         formData.append('transaction_code', transactionCode.trim());
       }
 
-      const res = await apiFetch(`/payments/upload-evidence/${orderId}`, {
+      const res = await apiFetch(`/pagos/subir-comprobante/${orderId}`, {
         method: 'POST',
         body: formData,
       });
@@ -358,7 +358,7 @@ function ProofForm({
 
       toast.success('¡Pago registrado con éxito!');
       onSuccess();
-      setTimeout(() => router.push(`/orders/${orderId}`), 2500);
+      setTimeout(() => router.push(`/pedidos/${orderId}`), 2500);
     } catch (error) {
       toast.error(errorMessage(error, 'Error al registrar el comprobante'));
     } finally {
@@ -512,7 +512,7 @@ function SuccessMessage({ orderId }: { orderId: string }) {
         Hemos registrado tu número de comprobante. En cuanto nuestro equipo verifique tu pago en WhatsApp o en la cuenta bancaria, prepararemos el envío de tus prendas.
       </p>
       <Link
-        href={`/orders/${orderId}`}
+        href={`/pedidos/${orderId}`}
         className="inline-block bg-black text-white px-8 py-4 font-oswald text-sm uppercase hover:bg-neutral-800 transition rounded shadow"
       >
         Ver Estado de Mi Orden

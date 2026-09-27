@@ -93,7 +93,7 @@ function OrderDetail() {
 
   useEffect(() => {
     let cancelled = false;
-    apiJson<Order>(`/orders/${id}`)
+    apiJson<Order>(`/pedidos/${id}`)
       .then((data) => {
         if (cancelled) return;
         setOrder(data);
@@ -143,7 +143,7 @@ function OrderDetail() {
       <div className="flex-grow flex flex-col">
         <div className="flex flex-col justify-center items-center flex-grow gap-4">
           <h1 className="font-roboto text-sm text-neutral-500 uppercase tracking-widest">Orden no encontrada</h1>
-          <Link href="/profile/orders" className="bg-black text-white px-6 py-2 font-oswald text-sm uppercase">
+          <Link href="/perfil/pedidos" className="bg-black text-white px-6 py-2 font-oswald text-sm uppercase">
             Volver a Órdenes
           </Link>
         </div>
@@ -298,7 +298,7 @@ function OrderDetail() {
             {/* CTA DE PAGO (Deuna o transferencia) — spec 009, Fase 0 */}
             {(order.status === 'PENDING_PAYMENT' || order.status === 'WAITING_PROOF') && (
               <Link
-                href={`/orders/${order.id}/pay`}
+                href={`/pedidos/${order.id}/pagar`}
                 className="flex items-center justify-center gap-2 w-full bg-brand text-white py-4 font-roboto text-xs font-bold uppercase tracking-[0.2em] hover:bg-brand-dark transition"
               >
                 Pagar con Deuna o transferencia
@@ -442,7 +442,7 @@ function PaymentForm({
         formData.append('transaction_code', transactionCode.trim());
       }
 
-      const res = await apiFetch(`/payments/upload-evidence/${orderId}`, {
+      const res = await apiFetch(`/pagos/subir-comprobante/${orderId}`, {
         method: 'POST',
         body: formData,
       });

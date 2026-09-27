@@ -6,6 +6,17 @@ const nextConfig: NextConfig = {
   // Build standalone para Docker (spec 001): copia solo lo necesario para
   // correr con `node server.js`, sin necesitar node_modules completo en la imagen final.
   output: "standalone",
+  turbopack: {},
+
+  webpack: (config, { dev }) => {
+    if (dev) {
+      config.watchOptions = {
+        poll: 800,
+        aggregateTimeout: 300,
+      };
+    }
+    return config;
+  },
 
   async headers() {
     // CSP conservadora: 'unsafe-inline' en script/style se mantiene porque
@@ -14,9 +25,14 @@ const nextConfig: NextConfig = {
     // script externo inyectado por XSS, clickjacking, robo de datos vía
     // <base>/formularios). connect-src permite https: en general porque el
     // dominio real del API en producción no se conoce en este archivo.
+    const isDev = process.env.NODE_ENV !== 'production';
+    const scriptSrc = isDev
+      ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
+      : "script-src 'self' 'unsafe-inline'";
+
     const csp = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline'",
+      scriptSrc,
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: https:",
       "font-src 'self' data:",
@@ -40,6 +56,22 @@ const nextConfig: NextConfig = {
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
         ],
       },
+    ];
+  },
+
+  async redirects() {
+    return [
+      { source: '/products', destination: '/productos', permanent: true },
+      { source: '/products/:slug', destination: '/productos/:slug', permanent: true },
+      { source: '/cart', destination: '/carrito', permanent: true },
+      { source: '/orders', destination: '/perfil/pedidos', permanent: true },
+      { source: '/orders/:id', destination: '/pedidos/:id', permanent: true },
+      { source: '/orders/:id/pay', destination: '/pedidos/:id/pagar', permanent: true },
+      { source: '/sell', destination: '/vender', permanent: true },
+      { source: '/profile', destination: '/perfil', permanent: true },
+      { source: '/profile/orders', destination: '/perfil/pedidos', permanent: true },
+      { source: '/profile/wishlist', destination: '/perfil/deseos', permanent: true },
+      { source: '/register', destination: '/registro', permanent: true },
     ];
   },
 };

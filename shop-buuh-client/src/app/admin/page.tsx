@@ -46,7 +46,7 @@ export default function AdminDashboardPage() {
 
   useEffect(() => {
     let cancelled = false;
-    apiJson<Order[]>(`/orders`)
+    apiJson<Order[]>(`/pedidos`)
       .then((data) => {
         if (cancelled) return;
         setOrders(data);

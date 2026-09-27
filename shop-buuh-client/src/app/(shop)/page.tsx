@@ -15,7 +15,7 @@ export default function HomePage() {
   // --- Manejo de la carga de datos en el cliente ---
   useEffect(() => {
     let cancelled = false;
-    apiJson<Product[]>(`/products`)
+    apiJson<Product[]>(`/productos`)
       .then((data) => {
         if (cancelled) return;
         setProducts(data);

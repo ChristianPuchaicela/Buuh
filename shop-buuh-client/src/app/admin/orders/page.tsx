@@ -79,7 +79,7 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
     setLoading(true);
     try {
       const res = await apiFetch(
-        `/orders/${order.id}/status`,
+        `/pedidos/${order.id}/estado`,
         {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -485,7 +485,7 @@ export default function AdminOrdersPage() {
 
   useEffect(() => {
     let cancelled = false;
-    apiJson<Order[]>(`/orders`)
+    apiJson<Order[]>(`/pedidos`)
       .then((data) => {
         if (cancelled) return;
         setOrders(data);

@@ -51,7 +51,11 @@ export class AuditInterceptor implements NestInterceptor {
             ip_address: ip,
             resource_affected: `${method} ${url}`,
             details: {
-               body: redactSensitiveFields(req.body), // Guardamos qué enviaron, sin datos sensibles
+               // El webhook de pagos puede traer datos del pagador: ya queda
+               // sanitizado en payment_events, aquí no se guarda (spec 009).
+               body: url.includes('/deuna/webhook')
+                 ? '[webhook omitido]'
+                 : redactSensitiveFields(req.body), // Guardamos qué enviaron, sin datos sensibles
                // response: responseBody // Descomentar si quieres guardar qué respondió el server (Cuidado con datos sensibles)
             }
           });

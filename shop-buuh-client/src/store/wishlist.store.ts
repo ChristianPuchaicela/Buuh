@@ -40,7 +40,7 @@ export const useWishlistStore = create<WishlistStore>((set, get) => ({
 
     set({ isLoading: true });
     try {
-      const res = await apiFetch(`/wishlist`, {
+      const res = await apiFetch(`/deseos`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
@@ -59,7 +59,7 @@ export const useWishlistStore = create<WishlistStore>((set, get) => ({
     if (!token) return;
 
     try {
-      const res = await apiFetch(`/wishlist/${productId}`, {
+      const res = await apiFetch(`/deseos/${productId}`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -77,7 +77,7 @@ export const useWishlistStore = create<WishlistStore>((set, get) => ({
     if (!token) return;
 
     try {
-      const res = await apiFetch(`/wishlist/${productId}`, {
+      const res = await apiFetch(`/deseos/${productId}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });

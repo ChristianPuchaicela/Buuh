@@ -25,7 +25,7 @@ export default function CatalogPage() {
     const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
     if (genderFilter) params.set('gender', genderFilter);
 
-    apiJson<PaginatedProducts>(`/products?${params.toString()}`)
+    apiJson<PaginatedProducts>(`/productos?${params.toString()}`)
       .then((data) => {
         if (cancelled) return;
         setProducts(data.data);

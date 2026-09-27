@@ -13,7 +13,7 @@ import { FindUserOrdersUseCase } from '../../application/use-cases/find-user-ord
 import { UpdateOrderStatusDto } from 'src/application/dtos/update-order-status.dto';
 import { IOrderRepository } from '../../domain/repositories/order.repository.interface';
 
-@Controller('orders')
+@Controller(['pedidos', 'orders'])
 export class OrderController {
   constructor(
     private readonly createOrderUseCase: CreateOrderUseCase,
@@ -27,7 +27,7 @@ export class OrderController {
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
-  @Patch(':id/ship')
+  @Patch([':id/enviar', ':id/ship'])
   async shipOrder(
     @Param('id') id: string,
     @Body('tracking_number') trackingNumber: string,
@@ -59,7 +59,7 @@ export class OrderController {
 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(UserRole.ADMIN)
-@Patch(':id/status')
+@Patch([':id/estado', ':id/status'])
 async updateStatus(
   @Param('id') id: string,
   @Body() dto: UpdateOrderStatusDto,
@@ -68,7 +68,7 @@ async updateStatus(
 }
 
     @UseGuards(JwtAuthGuard)
-    @Get('my-orders')
+    @Get(['mis-pedidos', 'my-orders'])
     async findMyOrders(@Request() req) {
     const userId = req.user.id; // Extraemos el ID del Token JWT
     return this.findUserOrdersUseCase.execute(userId);

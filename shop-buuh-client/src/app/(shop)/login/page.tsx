@@ -28,8 +28,8 @@ function LoginForm() {
   const returnUrl = searchParams.get("returnUrl");
   const sessionExpired = searchParams.get("expired") === "1";
   const registerHref = returnUrl
-    ? `/register?returnUrl=${encodeURIComponent(safeReturnUrl(returnUrl))}`
-    : "/register";
+    ? `/registro?returnUrl=${encodeURIComponent(safeReturnUrl(returnUrl))}`
+    : "/registro";
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

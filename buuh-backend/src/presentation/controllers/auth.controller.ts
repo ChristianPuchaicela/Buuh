@@ -7,7 +7,7 @@ import { LoginUserUseCase } from '../../application/use-cases/login-user.use-cas
 import { RegisterUserDto } from '../../application/dtos/register-user.dto';
 import { LoginUserDto } from '../../application/dtos/login-user.dto';
 
-@Controller('auth')
+@Controller(['auth', 'autenticacion'])
 export class AuthController {
   constructor(
       private readonly registerUserUseCase: RegisterUserUseCase,
@@ -15,7 +15,7 @@ export class AuthController {
   ) {}
 
   @UseGuards(JwtAuthGuard) // Candado puesto
-  @Get('profile')
+  @Get(['perfil', 'profile'])
   getProfile(@Request() req) {
     // Si llegas aquí, es que el token es válido
     return {
@@ -26,7 +26,7 @@ export class AuthController {
 
   // Límite propio, más estricto que el global: evita registro masivo de cuentas
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
-  @Post('register')
+  @Post(['registro', 'register'])
   async register(@Body() dto: RegisterUserDto) {
     return this.registerUserUseCase.execute(dto);
   }
@@ -34,7 +34,7 @@ export class AuthController {
   // Límite propio, más estricto que el global: mitiga credential stuffing por IP
   // (se suma al bloqueo por cuenta que ya aplica LoginUserUseCase tras 5 intentos fallidos)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  @Post('login')
+  @Post(['login', 'iniciar-sesion'])
   @HttpCode(HttpStatus.OK)
   async login(@Body() dto: LoginUserDto) {
     return this.loginUserUseCase.execute(dto);

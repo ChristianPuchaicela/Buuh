@@ -21,7 +21,7 @@ export default function NotFound() {
         </p>
         <div className="flex flex-wrap gap-4 justify-center">
           <Link
-            href="/products"
+            href="/productos"
             className="bg-black text-white px-8 py-3 font-roboto text-[11px] font-bold uppercase tracking-[0.2em] hover:bg-neutral-800 transition-colors"
           >
             Ver catálogo

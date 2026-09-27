@@ -32,7 +32,7 @@ export default function ProductCard({ product }: { product: CardProduct }) {
   const pathname = usePathname();
   const [wishlistBusy, setWishlistBusy] = useState(false);
 
-  const href = `/products/${product.slug}`;
+  const href = `/productos/${product.slug}`;
   const hasStockInfo = typeof product.stock === 'number';
   const isOutOfStock = hasStockInfo && (product.stock as number) <= 0;
   const canAddToCart = hasStockInfo && !isOutOfStock;

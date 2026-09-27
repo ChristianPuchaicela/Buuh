@@ -16,7 +16,7 @@ export default function EditProductPage() {
     const fetchProduct = async () => {
       try {
         // Usamos la variable de entorno correcta
-        const res = await apiFetch(`/products/${id}`);
+        const res = await apiFetch(`/productos/${id}`);
         
         if (!res.ok) throw new Error('Producto no encontrado');
         
@@ -25,7 +25,7 @@ export default function EditProductPage() {
       } catch (error) {
         console.error(error);
         toast.error('Error cargando el producto o no existe');
-        router.push('/products');
+        router.push('/admin/products');
       } finally {
         setLoading(false);
       }

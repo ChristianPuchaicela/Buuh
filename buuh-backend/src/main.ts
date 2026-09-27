@@ -8,7 +8,9 @@ import { AllExceptionsFilter } from './infrastructure/filters/all-exceptions.fil
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  // rawBody: el webhook de pagos verifica la firma sobre los bytes exactos que
+  // envió el proveedor (spec 009); el body ya parseado no sirve para eso.
+  const app = await NestFactory.create(AppModule, { rawBody: true });
 
   // 0. Cabeceras de seguridad HTTP (HSTS, X-Frame-Options, X-Content-Type-Options, etc.)
   // CSP desactivada: esta API sirve JSON, no HTML, y la CSP por defecto de helmet

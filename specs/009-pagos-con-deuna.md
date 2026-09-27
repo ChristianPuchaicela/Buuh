@@ -232,6 +232,22 @@ Cada pago incluye `method`, `status`, `provider_reference`, `amount` y `created_
 3. Tests de los casos de uso (idempotencia, monto distinto, orden cancelada, firma inválida, IDOR).
 4. Cuando existan credenciales (D1): adaptador real, prueba en el sandbox del proveedor y actualización de esta spec con el formato real del webhook **antes** de escribir el adaptador.
 
+## Ajustes de diseño antes de implementar la Fase 1 (2026-09-27)
+
+Detalles que el borrador dejaba abiertos o que la Fase 0 cambió. Tienen prioridad sobre las secciones anteriores donde se contradigan.
+
+1. **Proveedor desactivado por defecto.** Sin `PAYMENT_PROVIDER`, el cobro dinámico está **desactivado**: los endpoints de cobro responden 503 y el frontend muestra la Fase 0 (QR estático). `PAYMENT_PROVIDER=fake` activa el simulado (solo fuera de producción; en producción el backend se niega a arrancar). Así producción sigue funcionando con la Fase 0 hasta tener credenciales.
+2. **Nuevo endpoint público `GET /payments/methods`** → `{ "deuna_dynamic": boolean, "provider": "fake" | null }`. El frontend decide entre el flujo dinámico y el estático sin intentar crear un cobro.
+3. **Flujo dinámico con respaldo estático.** Con cobro dinámico disponible, la opción Deuna muestra el QR dinámico con confirmación automática y, debajo, "¿Problemas? Paga con el QR de Buuh y sube el comprobante" (Fase 0). Si crear el cobro falla (502/503), se pasa directo a la Fase 0.
+4. **QR como imagen.** El adaptador devuelve `qr_image` como URL `data:` o `https:` (Payválida entrega base64; el simulado, un SVG de prueba). La CSP actual (`img-src 'self' data: https:`) ya lo permite. El frontend no genera QR.
+5. **Columna extra `deeplink`** (text, nullable) en `payments`, para re-mostrar el mismo cobro vigente. `qr_payload` y `deeplink` se marcan `select: false`: no viajan en `GET /orders` (evita inflar las respuestas con imágenes).
+6. **Tipos de `PaymentEvent` adicionales:** `NOT_APPROVED` (el proveedor notificó un pago fallido o expirado) y `ORDER_ALREADY_PAID` (pago confirmado sobre una orden ya pagada por otro medio; requiere reembolso manual).
+7. **Simulación en desarrollo:** `POST /payments/dev/simulate-webhook/:paymentId` (body opcional `{ "status": "APPROVED" | "FAILED", "amount": number }`) solo existe con `PAYMENT_PROVIDER=fake` y fuera de producción (404 en otro caso). Requiere sesión del dueño de la orden o de un admin. Construye un webhook firmado y lo pasa por el **mismo** caso de uso que el webhook real.
+8. **Estado de pagos manuales:** `AdminVerifyPaymentUseCase` pasa a marcar `payment.status` `APPROVED`/`FAILED`, para que el estado del pago sea coherente en todos los métodos.
+9. **Auditoría:** el `AuditInterceptor` guarda el body de los POST. Para el webhook se reemplaza por `"[webhook omitido]"`: el payload del proveedor puede traer datos del pagador y ya queda sanitizado en `PaymentEvent`.
+10. **Migraciones:** se agregan TypeORM migrations con `migrationsRun: true`. La primera es una **línea base** del esquema actual que no hace nada si las tablas ya existen (bases creadas con `synchronize`), así sirve tanto para la base local como para una nueva (Railway). La segunda agrega lo de esta spec.
+11. **Rutas:** siguen el patrón de alias en español del resto del API (`pagos/...` + `payments/...`).
+
 ## Criterios de aceptación
 
 - [ ] Un cliente con una orden `PENDING_PAYMENT` puede generar un cobro Deuna y ve QR, deeplink (en móvil) y contador de expiración.

@@ -16,7 +16,7 @@ export default function AdminProductsList() {
 
   useEffect(() => {
     let cancelled = false;
-    apiJson<Product[]>(`/products`)
+    apiJson<Product[]>(`/productos`)
       .then((data) => {
         if (cancelled) return;
         setProducts(data);

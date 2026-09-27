@@ -2,7 +2,7 @@ import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Payment } from '../../infrastructure/database/entities/payment.entity';
 import { Order } from '../../infrastructure/database/entities/order.entity';
-import { OrderStatus } from '../../domain/enums/app-enums';
+import { OrderStatus, PaymentStatus } from '../../domain/enums/app-enums';
 import { PaymentEvidence } from '../../infrastructure/database/entities/payment-evidence.entity';
 import { Product } from '../../infrastructure/database/entities/product.entity';
 
@@ -30,6 +30,11 @@ export class AdminVerifyPaymentUseCase {
       const evidence = payment.evidence;
 
       // 2. Lógica de Aprobación
+      // Estado del pago coherente con el de los pagos Deuna (spec 009, ajuste 8).
+      payment.status = isApproved ? PaymentStatus.APPROVED : PaymentStatus.FAILED;
+      if (isApproved) payment.paid_at = new Date();
+      await queryRunner.manager.save(Payment, payment);
+
       if (isApproved) {
         order.status = OrderStatus.PAID;
         // El stock ya fue restado en create-order, ahora está confirmado (permanente)

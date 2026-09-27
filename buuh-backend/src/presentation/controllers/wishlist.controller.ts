@@ -15,7 +15,7 @@ import { RemoveFromWishlistUseCase } from '../../application/use-cases/remove-fr
 import { GetUserWishlistUseCase } from '../../application/use-cases/get-user-wishlist.use-case';
 import { CheckWishlistStatusUseCase } from '../../application/use-cases/check-wishlist-status.use-case';
 
-@Controller('wishlist')
+@Controller(['deseos', 'wishlist'])
 export class WishlistController {
   constructor(
     private readonly addToWishlistUseCase: AddToWishlistUseCase,
@@ -45,7 +45,7 @@ export class WishlistController {
   }
 
   @UseGuards(JwtAuthGuard)
-  @Get('check/:productId')
+  @Get(['verificar/:productId', 'check/:productId'])
   async checkWishlistStatus(@Request() req, @Param('productId') productId: string) {
     return this.checkWishlistStatusUseCase.execute(req.user.id, productId);
   }

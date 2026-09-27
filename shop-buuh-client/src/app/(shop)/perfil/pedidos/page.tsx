@@ -42,7 +42,7 @@ function MyOrders() {
 
   useEffect(() => {
     let cancelled = false;
-    apiJson<Order[]>(`/orders/my-orders`)
+    apiJson<Order[]>(`/pedidos/mis-pedidos`)
       .then((data) => {
         if (cancelled) return;
         setOrders(data);
@@ -87,7 +87,7 @@ function MyOrders() {
                 <ShoppingBag size={56} strokeWidth={1} className="mx-auto mb-4 text-neutral-300" aria-hidden="true" />
                 <p className="font-roboto text-lg text-neutral-600 mb-8">Aún no has realizado ninguna compra</p>
                 <Link
-                  href="/products"
+                  href="/productos"
                   className="inline-block bg-black text-white px-8 py-3 font-oswald text-sm uppercase hover:bg-neutral-800 transition"
                 >
                   Explorar Productos
@@ -107,7 +107,7 @@ function MyOrders() {
                     >
                       {/* Enlace real: navegable con teclado y anunciado como enlace */}
                       <Link
-                        href={`/orders/${order.id}`}
+                        href={`/pedidos/${order.id}`}
                         className={`group block border rounded-lg p-6 transition hover:shadow-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black ${
                           STATUS_COLOR[order.status] ?? 'bg-neutral-50 border-neutral-200'
                         }`}

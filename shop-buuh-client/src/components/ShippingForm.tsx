@@ -89,7 +89,7 @@ export default function ShippingForm({ formId, onSubmit, onCostChange, disabled 
   // Provincias: al montar y al pulsar "Reintentar".
   useEffect(() => {
     let cancelled = false;
-    apiJson<string[]>('/shipping/provinces')
+    apiJson<string[]>('/envios/provincias')
       .then((data) => {
         if (cancelled) return;
         setProvinces(data);
@@ -106,7 +106,7 @@ export default function ShippingForm({ formId, onSubmit, onCostChange, disabled 
   const loadCities = async (prov: string) => {
     setCitiesStatus('loading');
     try {
-      const data = await apiJson<string[]>(`/shipping/cities?province=${encodeURIComponent(prov)}`);
+      const data = await apiJson<string[]>(`/envios/ciudades?province=${encodeURIComponent(prov)}`);
       setCities(data);
       setCitiesStatus('ready');
     } catch {
@@ -118,7 +118,7 @@ export default function ShippingForm({ formId, onSubmit, onCostChange, disabled 
     setCostStatus('loading');
     try {
       const data = await apiJson<{ cost: number }>(
-        `/shipping/cost?province=${encodeURIComponent(prov)}&city=${encodeURIComponent(c)}`
+        `/envios/costo?province=${encodeURIComponent(prov)}&city=${encodeURIComponent(c)}`
       );
       setShippingCost(Number(data.cost));
       setCostStatus('ready');

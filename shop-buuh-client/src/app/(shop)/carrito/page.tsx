@@ -58,7 +58,7 @@ function CartContent() {
     Promise.all(
       entries.map(async ([id, slug]): Promise<[string, FreshInfo | null]> => {
         try {
-          const res = await apiFetch(`/products/${slug}`);
+          const res = await apiFetch(`/productos/${slug}`);
           if (!res.ok) return [id, { stock: 0, price: null }]; // ya no existe / dado de baja
           const data: Product = await res.json();
           return [id, { stock: Number(data.stock), price: Number(data.price) }];
@@ -125,14 +125,14 @@ function CartContent() {
         sessionStorage.setItem("buuh-pending-address", JSON.stringify(address));
       } catch { }
       toast.info("Inicia sesión o crea una cuenta para finalizar tu orden. ¡Tu carrito se guardará intacto!");
-      router.push(loginUrl("/cart"));
+      router.push(loginUrl("/carrito"));
       return;
     }
 
     setIsProcessing(true);
 
     try {
-      const data = await apiJson<{ id: string; total: number | string }>(`/orders`, {
+      const data = await apiJson<{ id: string; total: number | string }>(`/pedidos`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -147,7 +147,7 @@ function CartContent() {
 
       toast.success(`¡Orden creada! Total: $${Number(data.total).toFixed(2)}`);
       clearCart();
-      router.push(`/orders/${data.id}/pay`);
+      router.push(`/pedidos/${data.id}/pagar`);
     } catch (error) {
       toast.error(errorMessage(error, "Error al crear la orden"));
     } finally {
@@ -161,7 +161,7 @@ function CartContent() {
         <div className="flex flex-col items-center justify-center flex-grow pt-24 pb-16">
           <h1 className="font-oswald text-3xl uppercase mb-4">Tu Carrito está Vacío</h1>
           <Link
-            href="/products"
+            href="/productos"
             className="bg-black text-white px-8 py-3 font-oswald uppercase text-sm tracking-wider hover:bg-neutral-900"
           >
             Volver a la Tienda
@@ -193,7 +193,7 @@ function CartContent() {
                     <strong>Comprando como invitado:</strong> Puedes gestionar tus piezas y calcular tu envío libremente.
                   </span>
                   <Link
-                    href={loginUrl("/cart")}
+                    href={loginUrl("/carrito")}
                     className="font-roboto font-bold uppercase tracking-wider underline text-black hover:text-brand flex-shrink-0"
                   >
                     Ya tengo cuenta →

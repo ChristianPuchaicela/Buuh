@@ -207,7 +207,7 @@ export default function StorySection() {
 
           <div className="flex flex-wrap items-center gap-4">
             <Link
-              href="/products"
+              href="/productos"
               className="inline-flex items-center gap-2 bg-black text-white px-7 py-3.5 rounded-lg font-roboto text-xs font-bold uppercase tracking-widest hover:bg-neutral-800 transition shadow-sm group"
             >
               Ver Catálogo
@@ -215,7 +215,7 @@ export default function StorySection() {
             </Link>
 
             <Link
-              href="/sell"
+              href="/vender"
               className="inline-flex items-center gap-2 bg-white text-black border border-neutral-300 px-6 py-3.5 rounded-lg font-roboto text-xs font-bold uppercase tracking-widest hover:bg-neutral-50 transition"
             >
               Vender mi Ropa

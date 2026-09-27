@@ -1,16 +1,16 @@
 import { Controller, Get, Query, BadRequestException } from '@nestjs/common';
 import { ShippingService } from '../../infrastructure/services/shipping.service';
 
-@Controller('shipping')
+@Controller(['envios', 'shipping'])
 export class ShippingController {
   constructor(private readonly shippingService: ShippingService) {}
 
-  @Get('provinces')
+  @Get(['provincias', 'provinces'])
   async getProvinces() {
     return this.shippingService.getProvinces();
   }
 
-  @Get('cities')
+  @Get(['ciudades', 'cities'])
   async getCitiesByProvince(@Query('province') province: string) {
     if (!province) {
       throw new BadRequestException('Se requiere el parámetro province');
@@ -18,7 +18,7 @@ export class ShippingController {
     return this.shippingService.getCitiesByProvince(province);
   }
 
-  @Get('cost')
+  @Get(['costo', 'cost'])
   async getShippingCost(@Query('province') province: string, @Query('city') city: string) {
     if (!province || !city) {
       throw new BadRequestException('Se requieren los parámetros province y city');

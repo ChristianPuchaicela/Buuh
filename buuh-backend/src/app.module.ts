@@ -4,18 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD } from '@nestjs/core';
 
-// SOLUCIÓN 1: Cambiar '..' por '.' en todas las importaciones
-import { User } from './infrastructure/database/entities/user.entity';
-import { Product } from './infrastructure/database/entities/product.entity';
-import { Order } from './infrastructure/database/entities/order.entity';
-import { OrderItem } from './infrastructure/database/entities/order-item.entity';
-import { Payment } from './infrastructure/database/entities/payment.entity';
-import { PaymentEvidence } from './infrastructure/database/entities/payment-evidence.entity';
-//Auditoria
-import { AuditLog } from './infrastructure/database/entities/audit-log.entity';
-
-import { ShippingRate } from './infrastructure/database/entities/shipping-rate.entity';
-import { WishlistItem } from './infrastructure/database/entities/wishlist.entity';
+import { ENTITIES } from './infrastructure/database/entities';
 import { ProductModule } from './infrastructure/module/product.module';
 import { OrderModule } from './infrastructure/module/order.module';
 import { WishlistModule } from './infrastructure/module/wishlist.module';
@@ -51,14 +40,15 @@ import { AuditModule } from './infrastructure/module/audit.module';
       password: process.env.DB_PASSWORD,
       database: process.env.DB_NAME,
 
-      // Lista explícita de entidades que ya importaste
-      entities: [
-        User, Product, Order, OrderItem, 
-        Payment, PaymentEvidence, AuditLog, ShippingRate, WishlistItem
-      ],
-      
-      // Configuraciones de Producción
-      synchronize: false, // Cámbialo a true SOLO la primera vez si la DB está vacía, luego false
+      // Lista única de entidades (compartida con data-source.ts de la CLI)
+      entities: ENTITIES,
+
+      // Esquema gestionado con migraciones (spec 009): se aplican solas al
+      // arrancar. La primera es una línea base que no hace nada en bases que
+      // ya existían. Nunca volver a synchronize: true.
+      migrations: [__dirname + '/infrastructure/database/migrations/*{.ts,.js}'],
+      migrationsRun: true,
+      synchronize: false,
       logging: true,
       ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
       

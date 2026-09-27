@@ -28,13 +28,13 @@ const containerVars = {
 
 const menuItems = [
   { name: 'Home', href: '/' },
-  { name: 'Catálogo', href: '/products' },
-  { name: 'Vender Ropa', href: '/sell' },
+  { name: 'Catálogo', href: '/productos' },
+  { name: 'Vender Ropa', href: '/vender' },
   { name: 'Historia', href: '/#historia' },
-  { name: 'Mis Órdenes', href: '/profile/orders', authRequired: true },
+  { name: 'Mis Órdenes', href: '/perfil/pedidos', authRequired: true },
   { name: 'Admin Panel', href: '/admin/orders', adminOnly: true },
   { name: 'Crear Item', href: '/admin/products/new', adminOnly: true },
-  { name: 'Perfil', href: '/profile', authRequired: true },
+  { name: 'Perfil', href: '/perfil', authRequired: true },
 ];
 
 export default function Navbar() {
@@ -86,7 +86,7 @@ export default function Navbar() {
         <div className="flex items-center gap-4 z-50">
           {/* p-2 -m-2: área táctil de 36×36 sin cambiar el tamaño visual del ícono */}
           <Link
-            href="/cart"
+            href="/carrito"
             className="relative group p-2 -m-2"
             aria-label={cartCount > 0 ? `Carrito, ${cartCount} ${cartCount === 1 ? 'producto' : 'productos'}` : 'Carrito'}
           >
@@ -100,7 +100,7 @@ export default function Navbar() {
 
           {isAuth ? (
             <div className="hidden md:flex items-center gap-6 pl-6 ml-2 border-l border-neutral-200">
-               <Link href="/profile" className="flex items-center gap-2 font-roboto text-[10px] font-black uppercase tracking-widest text-black hover:text-neutral-500 transition-colors">
+               <Link href="/perfil" className="flex items-center gap-2 font-roboto text-[10px] font-black uppercase tracking-widest text-black hover:text-neutral-500 transition-colors">
                   <User size={16} aria-hidden="true" /> {user?.full_name?.split(' ')[0]}
                </Link>
                <button onClick={() => logout('user')} className="font-roboto text-[9px] font-bold text-neutral-500 tracking-widest hover:text-red-600 transition-colors py-2">

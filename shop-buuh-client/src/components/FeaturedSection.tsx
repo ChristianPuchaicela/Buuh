@@ -66,7 +66,7 @@ export default function FeaturedSection({ products, status, onRetry }: FeaturedS
       {/* Botón Ver Todo mejorado con Link */}
       <div className="w-full flex justify-center mt-20">
         <Link 
-            href="/products" 
+            href="/productos" 
             className="group relative px-10 py-4 overflow-hidden bg-transparent border border-neutral-200 hover:border-black transition-colors duration-300"
         >
             <span className="relative z-10 font-roboto text-[10px] font-bold tracking-[0.3em] uppercase group-hover:text-white transition-colors duration-300 text-black">

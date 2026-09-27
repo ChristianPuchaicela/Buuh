@@ -69,7 +69,7 @@ function Wishlist() {
                 Explora nuestra colección y añade tus piezas favoritas.
               </p>
               <Link
-                href="/products"
+                href="/productos"
                 className="font-oswald text-sm uppercase border-b border-black hover:border-neutral-300 transition"
               >
                 Ver Colección →

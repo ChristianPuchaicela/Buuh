@@ -82,8 +82,8 @@ export default function ProductForm({ initialData }: ProductFormProps) {
 
       // 🔄 DINÁMICO: Si editamos es PATCH + ID, si creamos es POST
       const url = isEditing
-        ? `/products/${initialData.id}`
-        : `/products`;
+        ? `/productos/${initialData.id}`
+        : `/productos`;
 
       const method = isEditing ? 'PATCH' : 'POST';
 
@@ -103,7 +103,7 @@ export default function ProductForm({ initialData }: ProductFormProps) {
       }
 
       toast.success(isEditing ? '¡Producto actualizado!' : '¡Producto creado!');
-      router.push('/products');
+      router.push('/productos');
       router.refresh(); 
 
     } catch (err) {
@@ -120,7 +120,7 @@ export default function ProductForm({ initialData }: ProductFormProps) {
 
     setLoading(true);
     try {
-        const res = await apiFetch(`/products/${initialData.id}`, {
+        const res = await apiFetch(`/productos/${initialData.id}`, {
             method: 'DELETE',
             headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -128,7 +128,7 @@ export default function ProductForm({ initialData }: ProductFormProps) {
         if (!res.ok) throw new Error("No se pudo eliminar");
 
         toast.success("Producto eliminado correctamente");
-        router.push('/products');
+        router.push('/productos');
         router.refresh();
     } catch (error) {
         toast.error(errorMessage(error, 'No se pudo eliminar'));
