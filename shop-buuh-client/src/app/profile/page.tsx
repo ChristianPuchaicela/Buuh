@@ -1,23 +1,26 @@
 'use client';
 
-import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Package, LogOut, Heart, Settings, ShoppingBag, TrendingUp } from 'lucide-react';
+import { Package, LogOut, Heart, Settings, TrendingUp } from 'lucide-react';
 import { useAuthStore } from '@/store/auth.store';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
+import RequireAuth from '@/components/RequireAuth';
 
 export default function ProfilePage() {
-  const { user, isAuth, logout } = useAuthStore();
-  const router = useRouter();
+  return (
+    <RequireAuth>
+      <Profile />
+    </RequireAuth>
+  );
+}
 
-  useEffect(() => {
-    if (!isAuth) {
-      router.push('/login');
-    }
-  }, [isAuth, router]);
+function Profile() {
+  const user = useAuthStore((s) => s.user);
+  const logout = useAuthStore((s) => s.logout);
+  const router = useRouter();
 
   if (!user) return null;
 
@@ -130,7 +133,7 @@ export default function ProfilePage() {
         >
           <button 
             onClick={() => {
-              logout();
+              logout('user');
               router.push('/login');
             }}
             className="flex items-center gap-3 text-red-500 hover:text-red-700 transition-colors font-roboto text-[10px] font-black uppercase tracking-[0.2em] border-b border-transparent hover:border-red-700 pb-1"

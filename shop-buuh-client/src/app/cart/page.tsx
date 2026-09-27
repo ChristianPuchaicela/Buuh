@@ -1,152 +1,145 @@
 "use client";
 
-import { useCartStore } from "@/store/cart.store";
-import { AlertCircle } from "lucide-react";
-import { useAuthStore } from "@/store/auth.store";
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { AlertCircle, Info } from "lucide-react";
+import { motion } from "framer-motion";
+import { useCartStore } from "@/store/cart.store";
+import { toast } from "@/store/toast.store";
 import ShippingForm from "@/components/ShippingForm";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { motion } from "framer-motion";
-import { toast } from "@/store/toast.store";
-import { apiFetch } from "@/lib/api";
+import RequireAuth from "@/components/RequireAuth";
+import { apiFetch, apiJson, errorMessage } from "@/lib/api";
+import type { ShippingAddress } from "@/types/order";
+import type { Product } from "@/types/product";
+
+const SHIPPING_FORM_ID = "shipping-form";
+
+interface FreshInfo {
+  stock: number;
+  price: number | null;
+}
+
+interface PriceChange {
+  name: string;
+  from: number;
+  to: number;
+}
 
 export default function CartPage() {
+  return (
+    <RequireAuth>
+      <CartContent />
+    </RequireAuth>
+  );
+}
+
+function CartContent() {
   const router = useRouter();
-  const { items, removeItem, clearCart } = useCartStore();
-  const [stockWarnings, setStockWarnings] = useState<string[]>([]);
-  const { isAuth, token } = useAuthStore();
+  const items = useCartStore((s) => s.items);
+  const removeItem = useCartStore((s) => s.removeItem);
+  const clearCart = useCartStore((s) => s.clearCart);
+  const updatePrices = useCartStore((s) => s.updatePrices);
 
-  const [mounted, setMounted] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [shippingData, setShippingData] = useState<any>(null);
-  const [shippingCost, setShippingCost] = useState(0);
-  // Stock real, revalidado contra el backend al entrar al carrito. El `stock`
-  // guardado en cada CartItem es solo la foto de cuando se agregó el producto
-  // (puede estar desactualizada si cambió en otra pestaña o días después).
-  const [freshStock, setFreshStock] = useState<Record<string, number>>({});
+  const [shippingCost, setShippingCost] = useState<number | null>(null);
+  // Stock y precio reales, revalidados contra el backend al entrar al carrito.
+  // Lo guardado en cada CartItem es la foto de cuando se agregó el producto.
+  const [fresh, setFresh] = useState<Record<string, FreshInfo>>({});
+  const [priceChanges, setPriceChanges] = useState<PriceChange[]>([]);
 
-  useEffect(() => setMounted(true), []);
+  // Solo se revalida cuando cambia QUÉ productos hay (no la cantidad ni el
+  // precio), así actualizar precios no dispara otra ronda de requests.
+  const productsKey = JSON.stringify(items.map((i) => [i.id, i.slug]));
 
-  // Revalida el stock real de cada producto del carrito contra el backend.
   useEffect(() => {
-    if (items.length === 0) return;
+    const entries = JSON.parse(productsKey) as [string, string][];
+    if (entries.length === 0) return;
     let cancelled = false;
 
-    const revalidateStock = async () => {
-      const entries = await Promise.all(
-        items.map(async (item) => {
-          try {
-            const res = await apiFetch(`/products/${item.slug}`);
-            if (!res.ok) return [item.id, 0] as const; // ya no existe / fue dado de baja
-            const data = await res.json();
-            return [item.id, Number(data.stock)] as const;
-          } catch {
-            // Sin red: no podemos confirmar el stock real, no penalizamos al usuario
-            return [item.id, item.stock] as const;
-          }
-        })
-      );
-      if (!cancelled) setFreshStock(Object.fromEntries(entries));
-    };
+    Promise.all(
+      entries.map(async ([id, slug]): Promise<[string, FreshInfo | null]> => {
+        try {
+          const res = await apiFetch(`/products/${slug}`);
+          if (!res.ok) return [id, { stock: 0, price: null }]; // ya no existe / dado de baja
+          const data: Product = await res.json();
+          return [id, { stock: Number(data.stock), price: Number(data.price) }];
+        } catch {
+          // Sin red: no podemos confirmar, no penalizamos al usuario.
+          return [id, null];
+        }
+      })
+    ).then((results) => {
+      if (cancelled) return;
 
-    revalidateStock();
+      const nextFresh: Record<string, FreshInfo> = {};
+      const newPrices: Record<string, number> = {};
+      const changes: PriceChange[] = [];
+      const current = useCartStore.getState().items;
+
+      for (const [id, info] of results) {
+        if (!info) continue;
+        nextFresh[id] = info;
+        const item = current.find((i) => i.id === id);
+        if (item && info.price !== null && info.price !== Number(item.price)) {
+          newPrices[id] = info.price;
+          changes.push({ name: item.name, from: Number(item.price), to: info.price });
+        }
+      }
+
+      setFresh(nextFresh);
+      if (changes.length > 0) {
+        setPriceChanges((prev) => [...prev, ...changes]);
+        updatePrices(newPrices);
+      }
+    });
+
     return () => {
       cancelled = true;
     };
-  }, [items]);
+  }, [productsKey, updatePrices]);
 
-  const stockFor = (itemId: string, fallback: number) => freshStock[itemId] ?? fallback;
+  const stockFor = (itemId: string, fallback: number) => fresh[itemId]?.stock ?? fallback;
 
-  useEffect(() => {
-    // Verifica si algún producto en el carrito supera el stock real disponible
+  const stockWarnings = useMemo(() => {
     const warnings: string[] = [];
-    items.forEach((item) => {
-      const availableStock = stockFor(item.id, item.stock);
-      if (availableStock === 0) {
-        warnings.push(
-          `El producto "${item.name}" está agotado y debe ser removido del carrito.`
-        );
-      } else if (item.quantity > availableStock) {
-        warnings.push(
-          `Stock insuficiente para "${item.name}". En carrito: ${item.quantity}, disponible: ${availableStock}`
-        );
+    for (const item of items) {
+      const available = fresh[item.id]?.stock ?? item.stock;
+      if (available === 0) {
+        warnings.push(`El producto "${item.name}" está agotado y debe ser removido del carrito.`);
+      } else if (item.quantity > available) {
+        warnings.push(`Stock insuficiente para "${item.name}". En carrito: ${item.quantity}, disponible: ${available}`);
       }
-    });
-    setStockWarnings(warnings);
-  }, [items, freshStock]);
-
-  if (!mounted) return null;
-
-  if (!isAuth || !token) {
-    return (
-      <main className="min-h-screen bg-white flex flex-col justify-between">
-        <Navbar />
-        <div className="flex flex-col items-center justify-center flex-grow">
-          <h1 className="font-oswald text-3xl uppercase mb-4">Debes Iniciar Sesión</h1>
-          <button
-            onClick={() => router.push("/login")}
-            className="bg-black text-white px-8 py-3 font-oswald uppercase text-sm tracking-wider hover:bg-neutral-900"
-          >
-            Ir a Login
-          </button>
-        </div>
-        <Footer />
-      </main>
-    );
-  }
-
-  const subtotal = items.reduce((total, item) => {
-    return total + Number(item.price) * item.quantity;
-  }, 0);
-
-  const total = subtotal + shippingCost;
-
-  const handleShippingChange = (address: any, cost: number) => {
-    setShippingData(address);
-    setShippingCost(cost);
-  };
-
-  const handleCheckout = async () => {
-    if (!shippingData) {
-      toast.error("Por favor completa la información de envío");
-      return;
     }
+    return warnings;
+  }, [items, fresh]);
 
+  const subtotal = items.reduce((total, item) => total + Number(item.price) * item.quantity, 0);
+  const total = subtotal + (shippingCost ?? 0);
+
+  // Recibe los datos del formulario leídos en el momento de confirmar: si el
+  // cliente editó la dirección, la orden usa la versión nueva (spec 010).
+  const handleCheckout = async (address: ShippingAddress) => {
+    if (stockWarnings.length > 0) return;
     setIsProcessing(true);
 
     try {
-      const orderPayload = {
-        items: items.map((item) => ({
-          productId: item.id,
-          quantity: item.quantity,
-        })),
-        shipping_address: shippingData,
-      };
-
-      const res = await apiFetch(`/orders`, {
+      const data = await apiJson<{ id: string; total: number | string }>(`/orders`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}`,
-        },
-        body: JSON.stringify(orderPayload),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: items.map((item) => ({ productId: item.id, quantity: item.quantity })),
+          shipping_address: address,
+        }),
       });
 
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.message || "Error al crear la orden");
-      }
-
-      toast.success(`¡Orden creada! ID: ${data.id} · Total: $${data.total}`);
+      toast.success(`¡Orden creada! Total: $${Number(data.total).toFixed(2)}`);
       clearCart();
       router.push(`/orders/${data.id}/pay`);
-
-    } catch (error: any) {
-      console.error(error);
-      toast.error("Error: " + error.message);
+    } catch (error) {
+      toast.error(errorMessage(error, "Error al crear la orden"));
     } finally {
       setIsProcessing(false);
     }
@@ -156,14 +149,14 @@ export default function CartPage() {
     return (
       <main className="min-h-screen bg-white flex flex-col justify-between">
         <Navbar />
-        <div className="flex flex-col items-center justify-center flex-grow">
+        <div className="flex flex-col items-center justify-center flex-grow pt-24 pb-16">
           <h1 className="font-oswald text-3xl uppercase mb-4">Tu Carrito está Vacío</h1>
-          <button
-            onClick={() => router.push("/")}
+          <Link
+            href="/products"
             className="bg-black text-white px-8 py-3 font-oswald uppercase text-sm tracking-wider hover:bg-neutral-900"
           >
             Volver a la Tienda
-          </button>
+          </Link>
         </div>
         <Footer />
       </main>
@@ -186,74 +179,86 @@ export default function CartPage() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
           {/* PRODUCTOS + ENVÍO */}
           <div className="lg:col-span-2 space-y-12">
-            {/* PRODUCTOS */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="space-y-4"
-            >
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
               <h2 className="font-oswald text-2xl uppercase mb-6">Productos ({items.length})</h2>
+
+              {priceChanges.length > 0 && (
+                <div role="status" className="p-4 bg-blue-50 border border-blue-200 text-blue-900 rounded text-xs flex flex-col gap-2">
+                  {priceChanges.map((change, idx) => (
+                    <div key={idx} className="flex items-center gap-2">
+                      <Info size={14} aria-hidden="true" className="flex-shrink-0" />
+                      El precio de &ldquo;{change.name}&rdquo; cambió de ${change.from.toFixed(2)} a ${change.to.toFixed(2)}.
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {items.map((item) => {
                 const availableStock = stockFor(item.id, item.stock);
                 return (
-                <div
-                  key={item.id}
-                  className="border border-neutral-200 p-6 flex gap-6 items-center hover:border-black transition relative"
-                >
-                  <div className="w-28 h-28 bg-neutral-100 rounded-sm overflow-hidden flex-shrink-0">
-                    {item.images_urls?.length > 0 ? (
-                      <img
-                        src={item.images_urls[0]}
-                        alt={item.name}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-xs text-neutral-500">
-                        Sin Foto
-                      </div>
-                    )}
-                  </div>
+                  <div
+                    key={item.id}
+                    className="border border-neutral-200 p-6 flex gap-6 items-center hover:border-black transition relative"
+                  >
+                    <div className="w-28 h-28 bg-neutral-100 rounded-sm overflow-hidden flex-shrink-0">
+                      {item.images_urls?.length > 0 ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- migración a next/image fuera de esta spec
+                        <img src={item.images_urls[0]} alt={item.name} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs text-neutral-500">
+                          Sin Foto
+                        </div>
+                      )}
+                    </div>
 
-                  <div className="flex-grow">
-                    <h3 className="font-oswald text-lg uppercase text-black">{item.name}</h3>
-                    <p className="font-roboto text-xs text-neutral-500 uppercase tracking-widest mt-1">
-                      {item.brand} | Talla: {item.size}
-                    </p>
-                    <p className="font-roboto text-sm text-neutral-500 mt-2">
-                      ${Number(item.price).toFixed(2)} x {item.quantity}
-                    </p>
-                    {/* Advertencia de stock (revalidado contra el backend) */}
-                    {availableStock === 0 ? (
-                      <div className="mt-2 flex items-center gap-2 text-xs text-red-600">
-                        <AlertCircle size={14} />
-                        Producto agotado
-                      </div>
-                    ) : item.quantity > availableStock && (
-                      <div className="mt-2 flex items-center gap-2 text-xs text-orange-600">
-                        <AlertCircle size={14} />
-                        Stock insuficiente. Disponible: {availableStock}
-                      </div>
-                    )}
-                  </div>
+                    <div className="flex-grow">
+                      <h3 className="font-oswald text-lg uppercase text-black">{item.name}</h3>
+                      <p className="font-roboto text-xs text-neutral-500 uppercase tracking-widest mt-1">
+                        {item.brand} | Talla: {item.size}
+                      </p>
+                      <p className="font-roboto text-sm text-neutral-500 mt-2">
+                        ${Number(item.price).toFixed(2)} x {item.quantity}
+                      </p>
+                      {availableStock === 0 ? (
+                        <div className="mt-2 flex items-center gap-2 text-xs text-red-600">
+                          <AlertCircle size={14} aria-hidden="true" />
+                          Producto agotado
+                        </div>
+                      ) : (
+                        item.quantity > availableStock && (
+                          <div className="mt-2 flex items-center gap-2 text-xs text-orange-700">
+                            <AlertCircle size={14} aria-hidden="true" />
+                            Stock insuficiente. Disponible: {availableStock}
+                          </div>
+                        )
+                      )}
+                    </div>
 
-                  <div className="flex flex-col items-end gap-4">
-                    <p className="font-oswald text-lg font-bold">
-                      ${(Number(item.price) * item.quantity).toFixed(2)}
-                    </p>
-                    <button
-                      onClick={() => removeItem(item.id)}
-                      className="font-roboto text-[10px] text-red-500 uppercase tracking-widest hover:underline"
-                    >
-                      Remover
-                    </button>
+                    <div className="flex flex-col items-end gap-4">
+                      <p className="font-oswald text-lg font-bold">
+                        ${(Number(item.price) * item.quantity).toFixed(2)}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => removeItem(item.id)}
+                        aria-label={`Remover ${item.name} del carrito`}
+                        className="font-roboto text-[10px] text-red-600 uppercase tracking-widest hover:underline"
+                      >
+                        Remover
+                      </button>
+                    </div>
                   </div>
-                </div>
                 );
               })}
             </motion.div>
 
             {/* FORMULARIO DE ENVÍO */}
-            <ShippingForm onShippingChange={handleShippingChange} loading={isProcessing} />
+            <ShippingForm
+              formId={SHIPPING_FORM_ID}
+              onSubmit={handleCheckout}
+              onCostChange={setShippingCost}
+              disabled={isProcessing}
+            />
           </div>
 
           {/* RESUMEN */}
@@ -262,9 +267,7 @@ export default function CartPage() {
             animate={{ opacity: 1, y: 0 }}
             className="border border-neutral-200 rounded-lg p-8 bg-neutral-50/50 h-fit sticky top-32"
           >
-            <h2 className="font-oswald text-2xl uppercase mb-8 pb-6 border-b border-neutral-200 text-black">
-              Resumen
-            </h2>
+            <h2 className="font-oswald text-2xl uppercase mb-8 pb-6 border-b border-neutral-200 text-black">Resumen</h2>
 
             <div className="space-y-4 mb-8">
               <div className="flex justify-between font-roboto text-sm">
@@ -274,8 +277,8 @@ export default function CartPage() {
 
               <div className="flex justify-between font-roboto text-sm">
                 <span className="text-neutral-600">Envío</span>
-                <span className={shippingCost > 0 ? "font-bold text-green-600" : "text-neutral-500"}>
-                  {shippingCost > 0 ? `$${shippingCost.toFixed(2)}` : "Por confirmar"}
+                <span className={shippingCost !== null ? "font-bold text-green-700" : "text-neutral-500"}>
+                  {shippingCost !== null ? `$${shippingCost.toFixed(2)}` : "Por confirmar"}
                 </span>
               </div>
 
@@ -285,13 +288,11 @@ export default function CartPage() {
               </div>
             </div>
 
-
-            {/* Si hay advertencias de stock, deshabilitar compra y mostrar mensaje */}
             {stockWarnings.length > 0 && (
-              <div className="mb-4 p-4 bg-orange-50 border border-orange-200 text-orange-700 rounded text-xs flex flex-col gap-2">
+              <div role="alert" className="mb-4 p-4 bg-orange-50 border border-orange-200 text-orange-800 rounded text-xs flex flex-col gap-2">
                 {stockWarnings.map((msg, idx) => (
                   <div key={idx} className="flex items-center gap-2">
-                    <AlertCircle size={14} />
+                    <AlertCircle size={14} aria-hidden="true" className="flex-shrink-0" />
                     {msg}
                   </div>
                 ))}
@@ -299,21 +300,19 @@ export default function CartPage() {
               </div>
             )}
 
+            {/* Único botón de confirmación: envía el formulario de envío (spec 010) */}
             <button
-              onClick={handleCheckout}
-              disabled={isProcessing || !shippingData || stockWarnings.length > 0}
-              className={`w-full py-4 font-oswald text-sm uppercase tracking-wider transition ${
-                isProcessing || !shippingData || stockWarnings.length > 0
-                  ? "bg-neutral-300 text-neutral-600 cursor-not-allowed"
-                  : "bg-brand text-white hover:bg-brand-dark"
-              }`}
+              type="submit"
+              form={SHIPPING_FORM_ID}
+              disabled={isProcessing || stockWarnings.length > 0}
+              className="w-full py-4 font-oswald text-sm uppercase tracking-wider transition bg-brand text-white hover:bg-brand-dark disabled:bg-neutral-300 disabled:text-neutral-600 disabled:cursor-not-allowed"
             >
               {isProcessing ? "Procesando..." : stockWarnings.length > 0 ? "Corrige el stock" : "Confirmar Compra"}
             </button>
 
-            {!shippingData && (
+            {shippingCost === null && (
               <p className="font-roboto text-[10px] text-neutral-500 uppercase tracking-widest text-center mt-4">
-                Completa envío para continuar
+                Completa los datos de envío para continuar
               </p>
             )}
           </motion.div>

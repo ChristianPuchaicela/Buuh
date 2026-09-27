@@ -36,7 +36,7 @@ export default function Footer() {
         <div className="flex flex-col gap-6">
             <h2 className="font-oswald text-[11px] uppercase tracking-[0.3em] text-neutral-400 mb-2 font-bold">Newsletter</h2>
             <p className="font-roboto text-[10px] text-neutral-400 uppercase tracking-widest leading-relaxed">
-                Recibe acceso anticipado a los "Drops" semanales.
+                Recibe acceso anticipado a los &ldquo;Drops&rdquo; semanales.
             </p>
             <form className="flex border-b border-neutral-800 pb-2 group focus-within:border-white transition-colors">
                 <input
@@ -50,7 +50,7 @@ export default function Footer() {
                 </button>
             </form>
             <div className="flex gap-6 mt-2">
-                <a href="https://www.instagram.com/shop.buuh/" target="_blank" aria-label="Instagram" className="text-neutral-500 hover:text-white transition-colors"><Instagram size={18} /></a>
+                <a href="https://www.instagram.com/shop.buuh/" target="_blank" rel="noopener noreferrer" aria-label="Instagram" className="text-neutral-500 hover:text-white transition-colors"><Instagram size={18} /></a>
                 <a href="#" aria-label="Facebook" className="text-neutral-500 hover:text-white transition-colors"><Facebook size={18} /></a>
             </div>
         </div>

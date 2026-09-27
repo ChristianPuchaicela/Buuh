@@ -108,7 +108,7 @@ export default function Navbar() {
                <Link href="/profile" className="flex items-center gap-2 font-roboto text-[10px] font-black uppercase tracking-widest text-black hover:text-neutral-500 transition-colors">
                   <User size={16} /> {user?.full_name?.split(' ')[0]}
                </Link>
-               <button onClick={logout} className="font-roboto text-[9px] font-bold text-neutral-500 tracking-widest hover:text-red-600 transition-colors">
+               <button onClick={() => logout('user')} className="font-roboto text-[9px] font-bold text-neutral-500 tracking-widest hover:text-red-600 transition-colors">
                  SALIR
                </button>
             </div>
@@ -183,7 +183,7 @@ export default function Navbar() {
                     ) : (
                         <div className="flex flex-col gap-2">
                              <span className="text-neutral-400 font-roboto text-[10px] tracking-widest uppercase">Hola, {user?.full_name}</span>
-                             <button onClick={() => { logout(); setIsMobileMenuOpen(false); }} className="text-red-500 font-roboto text-xs tracking-widest uppercase text-left">
+                             <button onClick={() => { logout('user'); setIsMobileMenuOpen(false); }} className="text-red-500 font-roboto text-xs tracking-widest uppercase text-left">
                                 Cerrar Sesión
                              </button>
                         </div>

@@ -7,7 +7,8 @@ import { motion } from 'framer-motion';
 import { User, Mail, Lock, ArrowRight } from 'lucide-react';
 import Navbar from '@/components/Navbar';
 import { toast } from '@/store/toast.store';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, errorMessage } from '@/lib/api';
+import { loginUrl } from '@/lib/safe-return-url';
 
 export default function RegisterPage() {
   const [formData, setFormData] = useState({
@@ -56,9 +57,11 @@ export default function RegisterPage() {
       }
 
       toast.success('¡Cuenta creada con éxito! Bienvenido a Buuh.');
-      router.push('/login');
-    } catch (err: any) {
-      setError(err.message);
+      // Conserva el returnUrl con el que llegó desde el login (spec 010).
+      const returnUrl = new URLSearchParams(window.location.search).get('returnUrl');
+      router.push(returnUrl ? loginUrl(returnUrl) : '/login');
+    } catch (err) {
+      setError(errorMessage(err, 'Error en el registro'));
     } finally {
       setLoading(false);
     }

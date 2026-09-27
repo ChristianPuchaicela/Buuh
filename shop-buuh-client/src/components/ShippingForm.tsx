@@ -1,21 +1,69 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { motion } from 'framer-motion';
-import { apiFetch } from '@/lib/api';
+import { apiJson, errorMessage } from '@/lib/api';
+import type { ShippingAddress } from '@/types/order';
+
+type TextField = 'full_name' | 'email' | 'phone' | 'street_address' | 'reference' | 'postal_code';
+type Field = TextField | 'province' | 'city';
+type FieldErrors = Partial<Record<Field, string>>;
+type LoadStatus = 'loading' | 'ready' | 'error';
+
+// Orden visual de los campos: define a cuál va el foco cuando hay errores.
+const FIELD_ORDER: Field[] = ['full_name', 'email', 'phone', 'province', 'city', 'street_address', 'reference', 'postal_code'];
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Celular (09XXXXXXXX, 10 dígitos) o fijo con código de provincia (0X XXX XXXX, 9 dígitos).
+const PHONE_RE = /^0\d{8,9}$/;
 
 interface ShippingFormProps {
-  onShippingChange: (address: any, cost: number) => void;
-  loading?: boolean;
+  /** id del <form>: el botón "Confirmar compra" del resumen lo envía con form={formId}. */
+  formId: string;
+  /** Se llama solo con datos válidos, leídos en el momento del envío (spec 010). */
+  onSubmit: (address: ShippingAddress) => void;
+  /** Costo de envío de la ciudad elegida, o null mientras no haya ciudad. */
+  onCostChange: (cost: number | null) => void;
+  disabled?: boolean;
 }
 
-export default function ShippingForm({ onShippingChange, loading = false }: ShippingFormProps) {
-  const [provinces, setProvinces] = useState<string[]>([]);
-  const [cities, setCities] = useState<string[]>([]);
-  const [selectedProvince, setSelectedProvince] = useState('');
-  const [selectedCity, setSelectedCity] = useState('');
-  const [shippingCost, setShippingCost] = useState(0);
-  const [formData, setFormData] = useState({
+function validateField(field: Field, value: string): string | undefined {
+  const v = value.trim();
+  switch (field) {
+    case 'full_name':
+      return v.length >= 3 ? undefined : 'Ingresa tu nombre completo';
+    case 'email':
+      if (!v) return 'Ingresa tu correo electrónico';
+      return EMAIL_RE.test(v) ? undefined : 'Revisa el formato del correo (ej: nombre@correo.com)';
+    case 'phone': {
+      if (!v) return 'Ingresa un teléfono de contacto';
+      const digits = v.replace(/[\s-]/g, '');
+      return PHONE_RE.test(digits) ? undefined : 'Usa 10 dígitos para celular (09…) o 9 para fijo (02…)';
+    }
+    case 'province':
+      return v ? undefined : 'Selecciona una provincia';
+    case 'city':
+      return v ? undefined : 'Selecciona una ciudad o cantón';
+    case 'street_address':
+      return v.length >= 5 ? undefined : 'Ingresa la dirección de entrega';
+    default:
+      return undefined; // referencia y código postal son opcionales
+  }
+}
+
+const inputClass = (hasError: boolean) =>
+  `w-full border px-4 py-3 focus:outline-none focus:border-black transition font-roboto text-sm text-black bg-white disabled:opacity-50 ${
+    hasError ? 'border-red-600' : 'border-neutral-200'
+  }`;
+
+const labelClass = 'block font-roboto text-[10px] font-black uppercase tracking-[0.2em] text-neutral-600 mb-2';
+
+export default function ShippingForm({ formId, onSubmit, onCostChange, disabled = false }: ShippingFormProps) {
+  const uid = useId();
+  const idFor = (field: Field) => `${uid}-${field}`;
+  const errorIdFor = (field: Field) => `${uid}-${field}-error`;
+
+  const [values, setValues] = useState<Record<TextField, string>>({
     full_name: '',
     email: '',
     phone: '',
@@ -23,106 +71,169 @@ export default function ShippingForm({ onShippingChange, loading = false }: Ship
     reference: '',
     postal_code: '',
   });
-  const [error, setError] = useState('');
-  const [loadingProvinces, setLoadingProvinces] = useState(true);
-  const [loadingCities, setLoadingCities] = useState(false);
-  const [loadingCost, setLoadingCost] = useState(false);
+  const [province, setProvince] = useState('');
+  const [city, setCity] = useState('');
+  const [errors, setErrors] = useState<FieldErrors>({});
 
-  // Cargar provincias
+  const [provinces, setProvinces] = useState<string[]>([]);
+  const [provincesStatus, setProvincesStatus] = useState<LoadStatus>('loading');
+  const [provincesReload, setProvincesReload] = useState(0);
+
+  const [cities, setCities] = useState<string[]>([]);
+  const [citiesStatus, setCitiesStatus] = useState<LoadStatus | 'idle'>('idle');
+
+  const [shippingCost, setShippingCost] = useState<number | null>(null);
+  const [costStatus, setCostStatus] = useState<LoadStatus | 'idle'>('idle');
+
+  // Provincias: al montar y al pulsar "Reintentar".
   useEffect(() => {
-    const fetchProvinces = async () => {
-      try {
-        const res = await apiFetch(`/shipping/provinces`);
-        if (res.ok) {
-          const data = await res.json();
-          setProvinces(data);
-        }
-      } catch (error) {
-        console.error('Error cargando provincias:', error);
-        setError('No se pudieron cargar las provincias');
-      } finally {
-        setLoadingProvinces(false);
-      }
+    let cancelled = false;
+    apiJson<string[]>('/shipping/provinces')
+      .then((data) => {
+        if (cancelled) return;
+        setProvinces(data);
+        setProvincesStatus('ready');
+      })
+      .catch(() => {
+        if (!cancelled) setProvincesStatus('error');
+      });
+    return () => {
+      cancelled = true;
     };
-    fetchProvinces();
-  }, []);
+  }, [provincesReload]);
 
-  // Cargar ciudades cuando cambia la provincia
-  useEffect(() => {
-    if (selectedProvince) {
-      const fetchCities = async () => {
-        setLoadingCities(true);
-        try {
-          const res = await apiFetch(
-            `/shipping/cities?province=${encodeURIComponent(selectedProvince)}`
-          );
-          if (res.ok) {
-            const data = await res.json();
-            setCities(data);
-            setSelectedCity(''); // Reset city
-            setShippingCost(0);
-          }
-        } catch (error) {
-          console.error('Error cargando ciudades:', error);
-          setError('No se pudieron cargar las ciudades');
-        } finally {
-          setLoadingCities(false);
-        }
-      };
-      fetchCities();
+  const loadCities = async (prov: string) => {
+    setCitiesStatus('loading');
+    try {
+      const data = await apiJson<string[]>(`/shipping/cities?province=${encodeURIComponent(prov)}`);
+      setCities(data);
+      setCitiesStatus('ready');
+    } catch {
+      setCitiesStatus('error');
     }
-  }, [selectedProvince]);
-
-  // Obtener costo de envío cuando cambia la ciudad
-  useEffect(() => {
-    if (selectedProvince && selectedCity) {
-      const fetchCost = async () => {
-        setLoadingCost(true);
-        try {
-          const res = await apiFetch(
-            `/shipping/cost?province=${encodeURIComponent(
-              selectedProvince
-            )}&city=${encodeURIComponent(selectedCity)}`
-          );
-          if (res.ok) {
-            const data = await res.json();
-            setShippingCost(data.cost);
-          }
-        } catch (error) {
-          console.error('Error obteniendo costo:', error);
-          setError('No se pudo obtener el costo de envío');
-        } finally {
-          setLoadingCost(false);
-        }
-      };
-      fetchCost();
-    }
-  }, [selectedProvince, selectedCity]);
-
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = () => {
-    if (!selectedProvince || !selectedCity) {
-      setError('Selecciona provincia y ciudad');
+  const loadCost = async (prov: string, c: string) => {
+    setCostStatus('loading');
+    try {
+      const data = await apiJson<{ cost: number }>(
+        `/shipping/cost?province=${encodeURIComponent(prov)}&city=${encodeURIComponent(c)}`
+      );
+      setShippingCost(Number(data.cost));
+      setCostStatus('ready');
+      onCostChange(Number(data.cost));
+    } catch (err) {
+      setCostStatus('error');
+      onCostChange(null);
+      setErrors((prev) => ({ ...prev, city: errorMessage(err, 'No se pudo calcular el costo de envío') }));
+    }
+  };
+
+  const clearErrorIfFixed = (field: Field, value: string) => {
+    if (errors[field] && !validateField(field, value)) {
+      setErrors((prev) => ({ ...prev, [field]: undefined }));
+    }
+  };
+
+  const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const field = e.target.name as TextField;
+    setValues((prev) => ({ ...prev, [field]: e.target.value }));
+    clearErrorIfFixed(field, e.target.value);
+  };
+
+  const handleBlur = (field: Field, value: string) => {
+    setErrors((prev) => ({ ...prev, [field]: validateField(field, value) }));
+  };
+
+  const handleProvinceChange = (value: string) => {
+    setProvince(value);
+    setCity('');
+    setCities([]);
+    setShippingCost(null);
+    setCostStatus('idle');
+    onCostChange(null);
+    clearErrorIfFixed('province', value);
+    if (value) {
+      loadCities(value);
+    } else {
+      setCitiesStatus('idle');
+    }
+  };
+
+  const handleCityChange = (value: string) => {
+    setCity(value);
+    setShippingCost(null);
+    onCostChange(null);
+    setErrors((prev) => ({ ...prev, city: undefined }));
+    if (value) {
+      loadCost(province, value);
+    } else {
+      setCostStatus('idle');
+    }
+  };
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const all: Record<Field, string> = { ...values, province, city };
+    const nextErrors: FieldErrors = {};
+    for (const field of FIELD_ORDER) {
+      const message = validateField(field, all[field]);
+      if (message) nextErrors[field] = message;
+    }
+    if (costStatus !== 'ready' && !nextErrors.city && city) {
+      nextErrors.city = 'Espera a que se calcule el costo de envío';
+    }
+    setErrors(nextErrors);
+
+    const firstInvalid = FIELD_ORDER.find((field) => nextErrors[field]);
+    if (firstInvalid) {
+      document.getElementById(idFor(firstInvalid))?.focus();
       return;
     }
 
-    if (!formData.full_name || !formData.email || !formData.phone || !formData.street_address) {
-      setError('Completa todos los campos requeridos');
-      return;
-    }
-
-    const address = {
-      ...formData,
-      province: selectedProvince,
-      city: selectedCity,
-    };
-
-    onShippingChange(address, shippingCost);
+    onSubmit({
+      full_name: values.full_name.trim(),
+      email: values.email.trim().toLowerCase(),
+      phone: values.phone.replace(/[\s-]/g, ''),
+      street_address: values.street_address.trim(),
+      reference: values.reference.trim() || undefined,
+      postal_code: values.postal_code.trim() || undefined,
+      province,
+      city,
+    });
   };
+
+  const fieldA11y = (field: Field) => ({
+    id: idFor(field),
+    'aria-invalid': errors[field] ? true : undefined,
+    'aria-describedby': errors[field] ? errorIdFor(field) : undefined,
+  });
+
+  const fieldError = (field: Field) =>
+    errors[field] ? (
+      <p id={errorIdFor(field)} className="mt-2 font-roboto text-xs text-red-600">
+        {errors[field]}
+      </p>
+    ) : null;
+
+  const textInput = (field: TextField, label: string, props: React.InputHTMLAttributes<HTMLInputElement>) => (
+    <div>
+      <label htmlFor={idFor(field)} className={labelClass}>
+        {label}
+      </label>
+      <input
+        {...props}
+        {...fieldA11y(field)}
+        name={field}
+        value={values[field]}
+        onChange={handleTextChange}
+        onBlur={(e) => handleBlur(field, e.target.value)}
+        disabled={disabled}
+        className={inputClass(!!errors[field])}
+      />
+      {fieldError(field)}
+    </div>
+  );
 
   return (
     <motion.div
@@ -132,172 +243,138 @@ export default function ShippingForm({ onShippingChange, loading = false }: Ship
     >
       <h2 className="font-oswald text-2xl uppercase mb-6 text-black">Información de Envío</h2>
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 rounded p-4 mb-6 text-red-600 text-sm">
-          {error}
-        </div>
-      )}
-
-      <div className="space-y-5">
-        {/* Nombre Completo */}
-        <div>
-          <label className="block font-roboto text-[10px] font-black uppercase tracking-[0.2em] text-neutral-600 mb-2">
-            Nombre Completo *
-          </label>
-          <input
-            type="text"
-            name="full_name"
-            value={formData.full_name}
-            onChange={handleInputChange}
-            placeholder="Ej: Juan Pérez"
-            className="w-full border border-neutral-200 px-4 py-3 focus:outline-none focus:border-black transition font-roboto text-sm text-black"
-          />
-        </div>
-
-        {/* Email */}
-        <div>
-          <label className="block font-roboto text-[10px] font-black uppercase tracking-[0.2em] text-neutral-600 mb-2">
-            Correo Electrónico *
-          </label>
-          <input
-            type="email"
-            name="email"
-            value={formData.email}
-            onChange={handleInputChange}
-            placeholder="Ej: juan@example.com"
-            className="w-full border border-neutral-200 px-4 py-3 focus:outline-none focus:border-black transition font-roboto text-sm text-black"
-          />
-        </div>
-
-        {/* Teléfono */}
-        <div>
-          <label className="block font-roboto text-[10px] font-black uppercase tracking-[0.2em] text-neutral-600 mb-2">
-            Teléfono *
-          </label>
-          <input
-            type="tel"
-            name="phone"
-            value={formData.phone}
-            onChange={handleInputChange}
-            placeholder="Ej: 0987654321"
-            className="w-full border border-neutral-200 px-4 py-3 focus:outline-none focus:border-black transition font-roboto text-sm text-black"
-          />
-        </div>
+      <form id={formId} onSubmit={handleSubmit} noValidate className="space-y-5">
+        {textInput('full_name', 'Nombre Completo *', {
+          type: 'text',
+          autoComplete: 'name',
+          placeholder: 'Ej: Juan Pérez',
+        })}
+        {textInput('email', 'Correo Electrónico *', {
+          type: 'email',
+          autoComplete: 'email',
+          inputMode: 'email',
+          placeholder: 'Ej: juan@example.com',
+        })}
+        {textInput('phone', 'Teléfono *', {
+          type: 'tel',
+          autoComplete: 'tel',
+          inputMode: 'tel',
+          placeholder: 'Ej: 0987654321',
+        })}
 
         {/* Provincia */}
         <div>
-          <label className="block font-roboto text-[10px] font-black uppercase tracking-[0.2em] text-neutral-600 mb-2">
+          <label htmlFor={idFor('province')} className={labelClass}>
             Provincia *
           </label>
           <select
-            value={selectedProvince}
-            onChange={e => setSelectedProvince(e.target.value)}
-            disabled={loadingProvinces}
-            className="w-full border border-neutral-200 px-4 py-3 focus:outline-none focus:border-black transition font-roboto text-sm disabled:opacity-50 text-black"
+            {...fieldA11y('province')}
+            name="province"
+            autoComplete="address-level1"
+            value={province}
+            onChange={(e) => handleProvinceChange(e.target.value)}
+            onBlur={(e) => handleBlur('province', e.target.value)}
+            disabled={disabled || provincesStatus !== 'ready'}
+            className={inputClass(!!errors.province)}
           >
             <option value="">
-              {loadingProvinces ? 'Cargando...' : 'Selecciona una provincia'}
+              {provincesStatus === 'loading' ? 'Cargando...' : 'Selecciona una provincia'}
             </option>
-            {provinces.map(p => (
+            {provinces.map((p) => (
               <option key={p} value={p}>
                 {p}
               </option>
             ))}
           </select>
+          {fieldError('province')}
+          {provincesStatus === 'error' && (
+            <p role="alert" className="mt-2 font-roboto text-xs text-red-600">
+              No se pudieron cargar las provincias.{' '}
+              <button
+                type="button"
+                onClick={() => {
+                  setProvincesStatus('loading');
+                  setProvincesReload((n) => n + 1);
+                }}
+                className="underline font-bold"
+              >
+                Reintentar
+              </button>
+            </p>
+          )}
         </div>
 
         {/* Ciudad/Cantón */}
         <div>
-          <label className="block font-roboto text-[10px] font-black uppercase tracking-[0.2em] text-neutral-600 mb-2">
+          <label htmlFor={idFor('city')} className={labelClass}>
             Ciudad/Cantón *
           </label>
           <select
-            value={selectedCity}
-            onChange={e => setSelectedCity(e.target.value)}
-            disabled={!selectedProvince || loadingCities}
-            className="w-full border border-neutral-200 px-4 py-3 focus:outline-none focus:border-black transition font-roboto text-sm disabled:opacity-50 text-black"
+            {...fieldA11y('city')}
+            name="city"
+            autoComplete="address-level2"
+            value={city}
+            onChange={(e) => handleCityChange(e.target.value)}
+            onBlur={(e) => handleBlur('city', e.target.value)}
+            disabled={disabled || !province || citiesStatus !== 'ready'}
+            className={inputClass(!!errors.city)}
           >
             <option value="">
-              {loadingCities ? 'Cargando...' : selectedProvince ? 'Selecciona una ciudad' : 'Selecciona provincia primero'}
+              {citiesStatus === 'loading'
+                ? 'Cargando...'
+                : province
+                  ? 'Selecciona una ciudad'
+                  : 'Selecciona provincia primero'}
             </option>
-            {cities.map(c => (
+            {cities.map((c) => (
               <option key={c} value={c}>
                 {c}
               </option>
             ))}
           </select>
+          {fieldError('city')}
+          {citiesStatus === 'error' && (
+            <p role="alert" className="mt-2 font-roboto text-xs text-red-600">
+              No se pudieron cargar las ciudades.{' '}
+              <button type="button" onClick={() => loadCities(province)} className="underline font-bold">
+                Reintentar
+              </button>
+            </p>
+          )}
         </div>
 
-        {/* Dirección */}
-        <div>
-          <label className="block font-roboto text-[10px] font-black uppercase tracking-[0.2em] text-neutral-600 mb-2">
-            Dirección *
-          </label>
-          <input
-            type="text"
-            name="street_address"
-            value={formData.street_address}
-            onChange={handleInputChange}
-            placeholder="Ej: Calle Principal 123, Apto 4B"
-            className="w-full border border-neutral-200 px-4 py-3 focus:outline-none focus:border-black transition font-roboto text-sm text-black"
-          />
-        </div>
-
-        {/* Referencias */}
-        <div>
-          <label className="block font-roboto text-[10px] font-black uppercase tracking-[0.2em] text-neutral-600 mb-2">
-            Referencias (Opcional)
-          </label>
-          <input
-            type="text"
-            name="reference"
-            value={formData.reference}
-            onChange={handleInputChange}
-            placeholder="Ej: Cerca del parque, casa azul"
-            className="w-full border border-neutral-200 px-4 py-3 focus:outline-none focus:border-black transition font-roboto text-sm text-black"
-          />
-        </div>
-
-        {/* Código Postal */}
-        <div>
-          <label className="block font-roboto text-[10px] font-black uppercase tracking-[0.2em] text-neutral-600 mb-2">
-            Código Postal (Opcional)
-          </label>
-          <input
-            type="text"
-            name="postal_code"
-            value={formData.postal_code}
-            onChange={handleInputChange}
-            placeholder="Ej: 170101"
-            className="w-full border border-neutral-200 px-4 py-3 focus:outline-none focus:border-black transition font-roboto text-sm text-black"
-          />
-        </div>
+        {textInput('street_address', 'Dirección *', {
+          type: 'text',
+          autoComplete: 'address-line1',
+          placeholder: 'Ej: Calle Principal 123, Apto 4B',
+        })}
+        {textInput('reference', 'Referencias (Opcional)', {
+          type: 'text',
+          autoComplete: 'address-line2',
+          placeholder: 'Ej: Cerca del parque, casa azul',
+        })}
+        {textInput('postal_code', 'Código Postal (Opcional)', {
+          type: 'text',
+          autoComplete: 'postal-code',
+          inputMode: 'numeric',
+          placeholder: 'Ej: 170101',
+        })}
 
         {/* Costo de Envío */}
-        {selectedProvince && selectedCity && (
+        {province && city && costStatus !== 'error' && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             className="bg-white border border-green-200 rounded p-4"
+            aria-live="polite"
           >
-            <p className="font-roboto text-xs text-neutral-600 uppercase tracking-widest mb-2">
-              Costo de Envío
-            </p>
-            <p className="font-oswald text-2xl text-green-600">
-              {loadingCost ? 'Calculando...' : `$${shippingCost.toFixed(2)}`}
+            <p className="font-roboto text-xs text-neutral-600 uppercase tracking-widest mb-2">Costo de Envío</p>
+            <p className="font-oswald text-2xl text-green-700">
+              {costStatus === 'loading' || shippingCost === null ? 'Calculando...' : `$${shippingCost.toFixed(2)}`}
             </p>
           </motion.div>
         )}
-
-        {/* Botón */}
-        <button
-          onClick={handleSubmit}
-          disabled={loading || loadingCost || !selectedProvince || !selectedCity}
-          className="w-full bg-black text-white py-3 font-oswald text-sm uppercase tracking-wider hover:bg-neutral-900 disabled:opacity-50 transition text-black"
-        >
-          {loading ? 'Procesando...' : 'Continuar con el Pago'}
-        </button>
-      </div>
+      </form>
     </motion.div>
   );
 }

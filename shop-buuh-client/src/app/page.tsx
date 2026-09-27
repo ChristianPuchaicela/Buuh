@@ -3,32 +3,38 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import Navbar from '@/components/Navbar';
-import FeaturedSection from '@/components/FeaturedSection';
+import FeaturedSection, { type LoadStatus } from '@/components/FeaturedSection';
 import Footer from '@/components/Footer';
-import { apiFetch } from '@/lib/api';
+import { apiJson } from '@/lib/api';
+import type { Product } from '@/types/product';
 
 export default function HomePage() {
-  const [products, setProducts] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [status, setStatus] = useState<LoadStatus>('loading');
+  const [reloadKey, setReloadKey] = useState(0);
 
   // --- Manejo de la carga de datos en el cliente ---
   useEffect(() => {
-    const fetchProducts = async () => {
-      try {
-        const res = await apiFetch(`/products`);
-        if (res.ok) {
-          const data = await res.json();
-          setProducts(data);
-        }
-      } catch (error) {
-        console.error("Error cargando productos:", error);
-      } finally {
-        setIsLoading(false);
-      }
+    let cancelled = false;
+    apiJson<Product[]>(`/products`)
+      .then((data) => {
+        if (cancelled) return;
+        setProducts(data);
+        setStatus('ready');
+      })
+      .catch((error) => {
+        console.error('Error cargando productos:', error);
+        if (!cancelled) setStatus('error');
+      });
+    return () => {
+      cancelled = true;
     };
+  }, [reloadKey]);
 
-    fetchProducts();
-  }, []);
+  const retry = () => {
+    setStatus('loading');
+    setReloadKey((k) => k + 1);
+  };
 
   return (
     <main className="bg-white">
@@ -65,6 +71,7 @@ export default function HomePage() {
             animate={{ scale: 1, opacity: 1 }}
             transition={{ duration: 1, delay: 0.5 }}
           >
+            {/* eslint-disable-next-line @next/next/no-img-element -- migración a next/image fuera de esta spec */}
             <img
               src="https://plus.unsplash.com/premium_photo-1695575576052-7c271876b075?q=80&w=687&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"
               className="w-full h-full object-cover grayscale hover:grayscale-0 transition-all duration-700"
@@ -79,7 +86,7 @@ export default function HomePage() {
 
       {/* --- SECCIONES ADICIONALES (FUERA DEL HERO) --- */}
       <div className="relative z-20 bg-white">
-        <FeaturedSection products={products} />
+        <FeaturedSection products={products} status={status} onRetry={retry} />
       </div>
 
       <Footer />

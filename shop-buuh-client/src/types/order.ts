@@ -1,0 +1,49 @@
+export type OrderStatus =
+  | 'PENDING_PAYMENT'
+  | 'WAITING_PROOF'
+  | 'VERIFYING_PAYMENT'
+  | 'PAID'
+  | 'SHIPPED'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+export interface ShippingAddress {
+  full_name: string;
+  email: string;
+  phone: string;
+  street_address: string;
+  province: string;
+  city: string;
+  reference?: string;
+  postal_code?: string;
+}
+
+export interface OrderItem {
+  id: string;
+  quantity: number;
+  // DECIMAL serializado como string por el backend.
+  price_at_moment: number | string;
+  product?: {
+    id?: string;
+    name: string;
+    brand: string;
+    images_urls: string[];
+  };
+}
+
+export interface Order {
+  id: string;
+  status: OrderStatus;
+  total_amount: number | string;
+  subtotal: number | string;
+  shipping_cost: number | string;
+  items: OrderItem[];
+  shipping_address_snapshot: ShippingAddress;
+  created_at: string;
+  tracking_number?: string | null;
+  user?: {
+    full_name: string;
+    email: string;
+    phone?: string;
+  };
+}

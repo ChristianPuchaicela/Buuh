@@ -39,3 +39,7 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Salida de build de Next generada con una ruta de Windows mal formada
+# (C:\Users\...\shop-buuh-client como nombre de carpeta). Nunca debe versionarse.
+/C*shop-buuh-client/

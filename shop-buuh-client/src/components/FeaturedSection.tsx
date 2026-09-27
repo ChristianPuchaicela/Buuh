@@ -3,8 +3,18 @@ import { motion } from 'framer-motion';
 import Link from 'next/link';
 import { MessageSquare } from 'lucide-react';
 import ProductCard from './ProductCard';
+import ErrorState from './ErrorState';
+import type { Product } from '@/types/product';
 
-export default function FeaturedSection({ products = [] }: { products: any[] }) {
+export type LoadStatus = 'loading' | 'ready' | 'error';
+
+interface FeaturedSectionProps {
+  products: Product[];
+  status: LoadStatus;
+  onRetry: () => void;
+}
+
+export default function FeaturedSection({ products, status, onRetry }: FeaturedSectionProps) {
   return (
     <section className="w-full px-6 py-20 md:px-12 md:py-24 bg-white">
       
@@ -35,13 +45,20 @@ export default function FeaturedSection({ products = [] }: { products: any[] }) 
 
       {/* Grid de Productos */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-12">
-        {products.length > 0 ? (
+        {/* Tres estados distintos: cargando, error y vacío (spec 010) */}
+        {status === 'loading' ? (
+          [1, 2, 3, 4].map((n) => (
+            <div key={n} className="aspect-[3/4] bg-neutral-100 animate-pulse rounded-sm" aria-hidden="true" />
+          ))
+        ) : status === 'error' ? (
+          <ErrorState message="No pudimos cargar las últimas piezas." onRetry={onRetry} />
+        ) : products.length > 0 ? (
           products.slice(0, 4).map((product) => (
             <ProductCard key={product.id} product={product} />
           ))
         ) : (
           <div className="col-span-full py-20 border border-dashed border-neutral-200 rounded-xl flex items-center justify-center">
-             <p className="font-roboto text-xs text-neutral-500 uppercase tracking-widest italic">Explorando el inventario...</p>
+             <p className="font-roboto text-xs text-neutral-500 uppercase tracking-widest">Pronto publicaremos nuevas piezas.</p>
           </div>
         )}
       </div>

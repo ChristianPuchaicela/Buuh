@@ -1,0 +1,198 @@
+# 009 — Pagos con Deuna (QR dinámico con confirmación automática)
+
+**Estado:** Aprobada (2026-09-27) — D2 resuelta: se mantiene la transferencia como alternativa. D1 (canal) sigue abierta hasta el alta comercial; la implementación arranca con `FakeDeunaGateway`.
+**Área:** ambos
+**Autor:** Christian (borrador: Claude)
+**Fecha:** 2026-09-27
+
+## Contexto y problema
+
+Hoy el único método de pago es la transferencia bancaria manual: el cliente transfiere, sube una captura y un admin la valida a mano (ver spec 008, diferida). Es lento para el cliente, obliga a revisar cada pago y es vulnerable a capturas falsas ("una captura no es un comprobante, es una imagen").
+
+Deuna (Banco Pichincha) es el método de pago inmediato más usado en Ecuador. Con un **QR dinámico** el monto viaja fijo en el QR, el cliente paga desde su app y el comercio recibe la confirmación por un canal servidor a servidor. La orden queda pagada sola, sin intervención humana ni comprobantes.
+
+**Hallazgo de la investigación (2026-09-27):** Deuna Ecuador **no publica una API de autoservicio**. Las credenciales y la especificación técnica (endpoints, formato del webhook, firma) se entregan después de un alta comercial. Existen tres caminos (ver D1). Por eso esta spec define el **comportamiento y el contrato propio de Buuh** de forma independiente del proveedor, y deja el adaptador concreto para cuando existan credenciales.
+
+> No confundir con **DEUNA** (docs.deuna.com), una empresa distinta de checkout para México y LatAm que no es la app de Banco Pichincha.
+
+## Decisiones pendientes
+
+- **D1. Canal de integración.**
+  - (a) **Directo con Deuna / Banco Pichincha.** Se solicita en el formulario de "integración de negocios" de soporte.deunaapp.com y ellos contactan. Requisitos y costo no son públicos (probablemente cuenta Pichincha de negocio y RUC).
+  - (b) **Pagomedios (Abitmedia).** Tiene botón Deuna con API REST y webhooks. Costo reportado: ~$149 + IVA al año. Ventaja: el mismo agregador permite sumar tarjetas después.
+  - (c) **Payválida.** Tiene documentada públicamente la creación de QR Deuna (`GET /api/v4/merchants/qr/deuna`, checksum SHA-512, devuelve QR base64 + deeplink), pero no documenta públicamente la notificación de pago.
+  - **Recomendación:** iniciar ya el trámite comercial con (a) y (b) en paralelo y elegir según requisitos y costo. La implementación empieza con un adaptador simulado (ver "Estrategia de implementación"), así que no bloquea el desarrollo.
+- **D2. Transferencia bancaria.** ¿Se mantiene como método alternativo (con el flujo de comprobante actual, cuya mejora queda en la spec 008 diferida) o Deuna pasa a ser el único método? **Recomendación:** mantenerla como alternativa. No todos los clientes tienen Deuna.
+
+## Alcance
+
+**Incluye:**
+- Nuevo método de pago `DEUNA` en la pantalla de pago de una orden `PENDING_PAYMENT`.
+- Backend: generar el cobro Deuna con el monto calculado en servidor, guardar el `Payment` en estado pendiente y devolver QR + deeplink + expiración.
+- Confirmación automática por **webhook** firmado del proveedor → la orden pasa de `PENDING_PAYMENT` a `PAID`.
+- Consulta de estado para el frontend (polling) y conciliación contra el proveedor si el webhook no llega.
+- Expiración del cobro y posibilidad de generar uno nuevo.
+- Panel admin: muestra método, estado del pago y referencia Deuna; las órdenes pagadas con Deuna no piden verificación manual.
+- Puerto `PaymentGateway` en el backend con dos adaptadores: `FakeDeunaGateway` (solo desarrollo y tests) y el real (cuando exista D1).
+- Migraciones de TypeORM. Hoy `synchronize: false` y no existe carpeta de migraciones, así que se crea la infraestructura de migraciones como parte de esta spec.
+
+**NO incluye (explícitamente fuera de esta spec):**
+- Almacenamiento de comprobantes y verificación manual (spec 008, diferida).
+- Tarjetas de crédito, pagos diferidos o recurrentes.
+- Reembolsos o reversos desde la app (se hacen desde el portal del proveedor).
+- Facturación electrónica SRI.
+- Cancelación automática de órdenes impagas y liberación de stock por tiempo (se anota como futuro; hoy tampoco existe).
+
+## Comportamiento esperado
+
+- Como **cliente**, al confirmar la compra llego a "Pagar orden #XXXX" y elijo **Pagar con Deuna**.
+- En **escritorio** veo un QR con el monto exacto, el nombre de Buuh, un contador de expiración y el texto "Escanea con tu app Deuna".
+- En **móvil** veo un botón principal **"Abrir Deuna"** (deeplink) y el QR debajo como alternativa.
+- Tras pagar en la app, en pocos segundos la pantalla cambia sola a "¡Pago confirmado!" y me lleva al detalle de la orden, que queda en **Pagado**.
+- Si cierro la página y vuelvo, la orden muestra el estado real. Si el cobro sigue vigente veo el mismo QR; si expiró puedo generar uno nuevo.
+- Si el QR expira sin pago, veo "El código expiró" y un botón **Generar nuevo código**.
+- Como **admin**, veo la orden directamente en "Listas para envío" con la etiqueta "Deuna · confirmado automáticamente" y la referencia de la transacción.
+
+## Casos borde
+
+- **Webhook duplicado o reintentado:** se procesa una sola vez (idempotencia por referencia del proveedor). Los reintentos responden 200 sin efectos.
+- **Webhook con monto distinto al total de la orden o moneda ≠ USD:** no se marca como pagada; se registra el evento como anomalía para revisión del admin y se responde 200 (para que el proveedor no reintente indefinidamente).
+- **Webhook de una referencia desconocida:** se loguea y se responde 200 sin efectos.
+- **Pago confirmado después de que el cobro "expiró" en Buuh:** si el proveedor confirma el pago, el dinero se cobró; la orden se marca `PAID` igualmente si sigue en `PENDING_PAYMENT`. Si la orden fue cancelada entre tanto, se registra como anomalía ("pago recibido sobre orden cancelada") para reembolso manual.
+- **Dos cobros para la misma orden** (dos pestañas): si ya hay un cobro Deuna vigente se devuelve ese mismo. Si el cliente pagó uno viejo y uno nuevo, el segundo pago se registra como anomalía para reembolso.
+- **El webhook no llega** (caída del proveedor o de la red): el endpoint de estado consulta al proveedor si el cobro lleva más de 60 s pendiente, con un máximo de una consulta cada 15 s por pago.
+- **Proveedor caído al crear el cobro:** error claro "Deuna no está disponible en este momento, intenta en unos minutos" y, si D2 = mantener, la opción de pagar por transferencia.
+- **Orden que no está en `PENDING_PAYMENT`** (ya pagada o cancelada): no se puede generar un cobro (409).
+- **Usuario que no es dueño de la orden:** 403 (anti-IDOR, igual que el fix de `upload-payment-evidence`).
+- **Firma del webhook inválida o ausente:** 401, sin efectos, con log de seguridad.
+
+## Contrato de API
+
+### `POST /payments/deuna/:orderId`
+
+**Auth:** `JwtAuthGuard` (y el usuario debe ser el dueño de la orden)
+
+**Request:** sin body. El monto **siempre** sale de `order.total_amount` en la base de datos, nunca del cliente.
+
+**Response — 201 (o 200 si se reutiliza un cobro vigente):**
+```json
+{
+  "payment_id": "uuid",
+  "status": "PENDING",
+  "amount": "45.50",
+  "currency": "USD",
+  "qr": "data:image/png;base64,... | o texto del QR para renderizar en cliente",
+  "deeplink": "https://... (abre la app Deuna)",
+  "expires_at": "2026-09-27T15:30:00Z"
+}
+```
+
+| Código | Cuándo |
+|---|---|
+| 401 | Sin sesión |
+| 403 | La orden no es del usuario |
+| 404 | Orden inexistente |
+| 409 | La orden no está en `PENDING_PAYMENT` |
+| 502 | El proveedor falló o no respondió (timeout 10 s) |
+
+### `GET /payments/:paymentId/status`
+
+**Auth:** `JwtAuthGuard` (dueño de la orden o admin)
+
+**Response — 200:**
+```json
+{ "payment_id": "uuid", "status": "PENDING | APPROVED | EXPIRED | FAILED", "order_status": "PENDING_PAYMENT | PAID", "expires_at": "..." }
+```
+
+| Código | Cuándo |
+|---|---|
+| 401 / 403 / 404 | Igual que arriba |
+
+### `POST /payments/deuna/webhook`
+
+**Auth:** ninguna de usuario. **Firma del proveedor obligatoria** (HMAC o checksum según el contrato que entregue D1) + allowlist de IPs si el proveedor las publica.
+
+**Request:** formato del proveedor (a definir con D1). El adaptador lo traduce a un evento interno `{ provider_reference, status, amount, currency, paid_at }`.
+
+| Código | Cuándo |
+|---|---|
+| 200 | Evento aceptado: procesado, duplicado, desconocido o anomalía registrada |
+| 401 | Firma inválida o ausente |
+| 400 | Payload que no se puede interpretar |
+
+### `GET /orders/:id` y `GET /orders` (cambio menor)
+
+Cada pago incluye `method`, `status`, `provider_reference`, `amount` y `created_at`. No se exponen payloads crudos del proveedor al cliente.
+
+## Modelo de datos
+
+- **`PaymentMethod`:** se agrega `DEUNA`.
+- **Entidad `Payment`, columnas nuevas:**
+  - `status` enum `PENDING | APPROVED | EXPIRED | FAILED` (default `PENDING`; los pagos por transferencia existentes se migran a `APPROVED` si la orden está `PAID`/`SHIPPED`/`COMPLETED`, y a `PENDING` si no).
+  - `provider` varchar nullable (`deuna-direct` / `pagomedios` / `payvalida` / `fake`).
+  - `expires_at` timestamptz nullable.
+  - `paid_at` timestamptz nullable.
+  - `qr_payload` text nullable (para re-mostrar el mismo QR vigente).
+- **Índice único parcial** en `(provider, external_reference)` donde `external_reference` no es null: garantiza idempotencia del webhook a nivel de base de datos.
+- **Entidad nueva `PaymentEvent`** (auditoría del webhook): `id`, `payment_id` nullable, `provider`, `provider_reference`, `type` (`CONFIRMED`, `DUPLICATE`, `UNKNOWN_REFERENCE`, `AMOUNT_MISMATCH`, `PAID_ON_CANCELLED_ORDER`, `INVALID_SIGNATURE`), `payload_sanitized` jsonb, `received_at`.
+- **Migración requerida.** Se crea la infraestructura de migraciones de TypeORM (hoy no existe) y la primera migración con estos cambios.
+
+## Seguridad
+
+- **Quién ejecuta cada acción:**
+  - Crear cobro y consultar estado: solo el dueño de la orden (verificado en el caso de uso, no solo con el guard). Consultar estado también lo puede hacer un admin.
+  - Webhook: solo el proveedor, verificado por firma. Sin firma válida no se toca nada.
+- **Nunca se confía en el frontend:** la pantalla "Pago confirmado" solo aparece cuando el backend dice `APPROVED`. No existe ningún endpoint que el cliente pueda llamar para marcar una orden como pagada.
+- **Monto:** calculado en servidor y verificado otra vez contra el webhook (monto y moneda).
+- **Concurrencia:** la transición `PENDING_PAYMENT → PAID` se hace en transacción con bloqueo de la fila de la orden, más el índice único para idempotencia.
+- **Secretos** (API key, secreto de firma, merchant id): solo en variables de entorno del backend, nunca en el frontend ni en logs. `FakeDeunaGateway` solo se activa si `NODE_ENV !== 'production'` y el backend se niega a arrancar en producción con `PAYMENT_PROVIDER=fake`.
+- **Auditoría:** cada evento de webhook se guarda en `PaymentEvent` con el payload **sanitizado** (sin datos personales del pagador más allá de lo necesario, sin tokens). Se loguean creación de cobro, confirmación y anomalías con `orderId` y `paymentId`.
+- **Abuso:**
+  - Crear cobro: throttle por usuario (máximo 5 por minuto). Además, si hay un cobro vigente se reutiliza, así que no se crean cobros en cadena.
+  - Webhook: endpoint público con throttle por IP y respuesta rápida (procesamiento dentro de la transacción, sin llamadas externas).
+- **CSP del frontend:** el QR se muestra como `data:` (ya permitido en `img-src`) o se genera en cliente. El deeplink es navegación, no `connect-src`. Si el proveedor exige cargar un script propio en el navegador, se revisa la CSP en esta spec antes de implementar.
+
+## Componentes afectados
+
+- **Backend:**
+  - `domain/enums/app-enums.ts` y entidades `payment.entity.ts` + nueva `payment-event.entity.ts`.
+  - Migraciones.
+  - Nuevo puerto `application/ports/payment-gateway.port.ts`.
+  - Adaptadores `infrastructure/payment-gateways/fake-deuna.gateway.ts` y `<proveedor>.gateway.ts`.
+  - Casos de uso `create-deuna-payment`, `get-payment-status`, `handle-deuna-webhook`.
+  - `presentation/controllers/payment.controller.ts`, `update-order-status.use-case.ts` (las órdenes Deuna no pasan por `VERIFYING_PAYMENT`).
+  - Configuración (`PAYMENT_PROVIDER`, credenciales).
+- **Frontend:**
+  - `app/orders/[id]/pay/page.tsx`: selector de método, vista QR/deeplink, contador y polling.
+  - `components/DeunaPayment.tsx` (nuevo).
+  - `app/orders/[id]/page.tsx`, `app/profile/orders/page.tsx`, `app/admin/orders/page.tsx` (etiquetas de método y estado).
+  - Mapa de estados centralizado.
+
+## Estrategia de implementación
+
+1. Migraciones, modelo, puerto y `FakeDeunaGateway`. El adaptador falso devuelve un QR de prueba y expone, solo en desarrollo, `POST /payments/dev/simulate-webhook/:paymentId` para simular el pago.
+2. Frontend completo contra el adaptador falso.
+3. Tests de los casos de uso (idempotencia, monto distinto, orden cancelada, firma inválida, IDOR).
+4. Cuando existan credenciales (D1): adaptador real, prueba en el sandbox del proveedor y actualización de esta spec con el formato real del webhook **antes** de escribir el adaptador.
+
+## Criterios de aceptación
+
+- [ ] Un cliente con una orden `PENDING_PAYMENT` puede generar un cobro Deuna y ve QR, deeplink (en móvil) y contador de expiración.
+- [ ] Generar el cobro dos veces con uno vigente devuelve el mismo `payment_id`.
+- [ ] Otro usuario recibe 403 al generar un cobro o consultar el estado de una orden ajena.
+- [ ] Un webhook con firma válida y monto correcto deja la orden en `PAID` y el pago en `APPROVED` con `paid_at`.
+- [ ] El mismo webhook enviado dos veces produce un solo cambio de estado y un evento `DUPLICATE`.
+- [ ] Un webhook con firma inválida responde 401 y no modifica nada.
+- [ ] Un webhook con monto distinto no marca la orden como pagada y registra `AMOUNT_MISMATCH`.
+- [ ] Un pago confirmado sobre una orden `CANCELLED` registra `PAID_ON_CANCELLED_ORDER` sin cambiar la orden.
+- [ ] El frontend pasa a "Pago confirmado" solo cuando `GET /payments/:id/status` devuelve `APPROVED`.
+- [ ] Un cobro expirado muestra "Generar nuevo código" y el nuevo cobro funciona.
+- [ ] El backend no arranca en producción con `PAYMENT_PROVIDER=fake`.
+- [ ] El admin ve las órdenes Deuna pagadas en "Listas para envío", con método y referencia, sin paso de verificación manual.
+
+## Fuera de alcance / futuro
+
+- Cancelación automática de órdenes impagas y liberación de stock tras N horas.
+- Tarjetas (Pagomedios, PayPhone o Kushki) reutilizando el puerto `PaymentGateway`.
+- Reembolsos desde el panel admin.
+- Facturación electrónica SRI al confirmar el pago.

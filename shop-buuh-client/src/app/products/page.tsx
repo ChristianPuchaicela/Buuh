@@ -6,41 +6,56 @@ import Footer from '@/components/Footer';
 import ProductCard from '@/components/ProductCard';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { apiJson } from '@/lib/api';
+import ErrorState from '@/components/ErrorState';
+import type { PaginatedProducts, Product } from '@/types/product';
 
 const PAGE_SIZE = 12;
 
 export default function CatalogPage() {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [reloadKey, setReloadKey] = useState(0);
   const [genderFilter, setGenderFilter] = useState(""); // "" | "MASCULINO" | "FEMENINO" | "UNISEX"
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
-
-  // Volver a la página 1 cada vez que cambia el filtro
-  useEffect(() => {
-    setPage(1);
-  }, [genderFilter]);
+  const loading = status === 'loading';
 
   useEffect(() => {
-    setLoading(true);
+    let cancelled = false;
     const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
     if (genderFilter) params.set('gender', genderFilter);
 
-    apiFetch(`/products?${params.toString()}`)
-      .then((res) => res.json())
+    apiJson<PaginatedProducts>(`/products?${params.toString()}`)
       .then((data) => {
+        if (cancelled) return;
         setProducts(data.data);
         setTotal(data.total);
         setTotalPages(data.totalPages);
-        setLoading(false);
+        setStatus('ready');
       })
       .catch((err) => {
         console.error("Error cargando catálogo:", err);
-        setLoading(false);
+        if (!cancelled) setStatus('error');
       });
-  }, [genderFilter, page]);
+    return () => {
+      cancelled = true;
+    };
+  }, [genderFilter, page, reloadKey]);
+
+  // Cambiar el filtro vuelve a la página 1 (en el handler, no en un efecto).
+  const selectFilter = (value: string) => {
+    if (value === genderFilter) return;
+    setGenderFilter(value);
+    setPage(1);
+    setStatus('loading');
+  };
+
+  const retry = () => {
+    setStatus('loading');
+    setReloadKey((k) => k + 1);
+  };
 
   const categories = [
     { label: "Todos", value: "" },
@@ -52,6 +67,7 @@ export default function CatalogPage() {
   const goToPage = (next: number) => {
     if (next < 1 || next > totalPages || next === page) return;
     setPage(next);
+    setStatus('loading');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -75,7 +91,7 @@ export default function CatalogPage() {
               {categories.map((cat) => (
                 <button
                   key={cat.value}
-                  onClick={() => setGenderFilter(cat.value)}
+                  onClick={() => selectFilter(cat.value)}
                   className={`relative font-roboto text-[10px] font-black uppercase tracking-[0.2em] transition-colors ${
                     genderFilter === cat.value ? "text-brand" : "text-neutral-500 hover:text-neutral-700"
                   }`}
@@ -111,6 +127,10 @@ export default function CatalogPage() {
                 <div key={n} className="aspect-[3/4] bg-neutral-50 animate-pulse rounded-sm" />
               ))}
             </motion.div>
+          ) : status === 'error' ? (
+            <motion.div key="error" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid">
+              <ErrorState message="No pudimos cargar el catálogo." onRetry={retry} />
+            </motion.div>
           ) : (
             <motion.div
               key={`grid-${page}`}
@@ -119,7 +139,7 @@ export default function CatalogPage() {
               className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-12"
             >
               {products.length > 0 ? (
-                products.map((product: any) => (
+                products.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))
               ) : (
@@ -134,7 +154,7 @@ export default function CatalogPage() {
         </AnimatePresence>
 
         {/* --- PAGINACIÓN --- */}
-        {!loading && totalPages > 1 && (
+        {status === 'ready' && totalPages > 1 && (
           <div className="flex items-center justify-center gap-8 mt-20">
             <button
               onClick={() => goToPage(page - 1)}

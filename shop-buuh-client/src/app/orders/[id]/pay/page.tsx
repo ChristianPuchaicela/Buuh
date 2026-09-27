@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { useAuthStore } from '@/store/auth.store';
+import RequireAuth from '@/components/RequireAuth';
 import { toast } from '@/store/toast.store';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
@@ -20,20 +20,28 @@ const BANK_INFO = {
 };
 
 export default function PaymentPage() {
-  const { id } = useParams();
+  return (
+    <RequireAuth>
+      <Payment />
+    </RequireAuth>
+  );
+}
+
+function Payment() {
+  const { id } = useParams<{ id: string }>();
   const router = useRouter();
-  const { token, isAuth } = useAuthStore();
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [transactionCode, setTransactionCode] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
+  // Libera la URL temporal de la vista previa al cambiarla o salir.
   useEffect(() => {
-    if (!isAuth || !token) {
-      router.push('/login');
-    }
-  }, [isAuth, token, router]);
+    return () => {
+      if (preview) URL.revokeObjectURL(preview);
+    };
+  }, [preview]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files?.[0]) {
@@ -46,7 +54,7 @@ export default function PaymentPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!file || !token) return;
+    if (!file) return;
 
     setLoading(true);
 
@@ -61,9 +69,6 @@ export default function PaymentPage() {
         `/payments/upload-evidence/${id}`,
         {
           method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
           body: formData,
         }
       );

@@ -1,78 +1,63 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth.store';
-import { useCartStore } from '@/store/cart.store'; // Importación correcta
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  LogOut, 
-  Package, 
-  BarChart3, 
-  Settings, 
-  Menu, 
+import {
+  LogOut,
+  Package,
+  BarChart3,
+  Settings,
+  Menu,
   X,
-  Store 
+  Store,
+  type LucideIcon,
 } from 'lucide-react';
+import RequireAuth from '@/components/RequireAuth';
 
-export default function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  // 1. EXTRAER TOKEN Y USER (Esto es lo que faltaba)
-  const token = useAuthStore((state) => state.token);
-  const user = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
+interface NavItemProps {
+  href: string;
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+}
 
-  // 2. EXTRAER CLEARCART DEL CARRITO
-  const clearCart = useCartStore((state) => state.clearCart);
-  
-  const router = useRouter();
-  const [loading, setLoading] = useState(true);
-  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-
-  useEffect(() => {
-    // Verificar que sea admin
-    // Al principio 'loading' es true para evitar parpadeos
-    if (!token || user?.role !== 'ADMIN') {
-      router.push('/');
-    } else {
-      setLoading(false);
-    }
-  }, [token, user, router]);
-
-  const handleLogout = () => {
-    // Limpiar el carrito antes de hacer logout
-    clearCart();
-    // Cerramos sesión
-    logout();
-    // Redirigimos al home
-    router.push('/');
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-900">
-        <div className="text-center">
-            <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-            <p className="font-roboto text-white text-xs uppercase tracking-widest">Verificando permisos...</p>
-        </div>
-      </div>
-    );
-  }
-
-  const NavItem = ({ href, icon: Icon, label, onClick }: any) => (
+// A nivel de módulo: definido dentro del render se volvía a montar en cada render.
+function NavItem({ href, icon: Icon, label, onClick }: NavItemProps) {
+  return (
     <Link
       href={href}
       onClick={onClick}
       className="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-neutral-800 transition text-neutral-300 hover:text-white"
     >
-      <Icon size={20} />
+      <Icon size={20} aria-hidden="true" />
       <span className="font-roboto text-sm">{label}</span>
     </Link>
   );
+}
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  // Solo ADMIN: sin sesión va a /login?returnUrl=..., con otro rol va a / (spec 010).
+  return (
+    <RequireAuth role="ADMIN">
+      <AdminShell>{children}</AdminShell>
+    </RequireAuth>
+  );
+}
+
+function AdminShell({ children }: { children: React.ReactNode }) {
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+  const router = useRouter();
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+
+  const handleLogout = () => {
+    // Cierre voluntario: logout('user') ya vacía el carrito (spec 010)
+    logout('user');
+    router.push('/');
+  };
 
   return (
     <div className="flex h-screen bg-neutral-100 overflow-hidden">

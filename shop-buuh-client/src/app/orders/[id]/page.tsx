@@ -1,52 +1,26 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
-import { useAuthStore } from '@/store/auth.store';
+import { useParams } from 'next/navigation';
 import { toast } from '@/store/toast.store';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { motion } from 'framer-motion';
 import { Clock, CheckCircle, AlertCircle, Upload } from 'lucide-react';
 import Link from 'next/link';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, apiJson, ApiError, errorMessage } from '@/lib/api';
+import RequireAuth from '@/components/RequireAuth';
+import ErrorState from '@/components/ErrorState';
+import type { Order as BaseOrder } from '@/types/order';
 
-interface Order {
-  id: string;
-  status: string;
-  total_amount: number;
-  subtotal: number;
-  shipping_cost: number;
-  items: Array<{
-    id: string;
-    product: {
-      name: string;
-      brand: string;
-      price: number;
-      images_urls: string[];
-    };
-    quantity: number;
-    price_at_moment: number;
-  }>;
-  shipping_address_snapshot: {
-    full_name: string;
-    email: string;
-    phone: string;
-    street_address: string;
-    city: string;
-    province: string;
-    reference?: string;
-  };
-  created_at: string;
-  tracking_number?: string;
-}
+type Order = BaseOrder;
 
 const BANK_INFO = {
   bank: 'Pichincha',
   account: '2211983076',
   accountType: 'Ahorros',
   holder: 'Christian Geovanny Puchaicela Curipoma',
-  id: '1726890123-7',
+  id: '1725447294',
 };
 
 const STATUS_CONFIG = {
@@ -102,64 +76,78 @@ const STATUS_CONFIG = {
 };
 
 export default function OrderDetailPage() {
-  const { id } = useParams();
-  const router = useRouter();
-  const { token, isAuth } = useAuthStore();
+  return (
+    <RequireAuth>
+      <OrderDetail />
+    </RequireAuth>
+  );
+}
+
+function OrderDetail() {
+  const params = useParams<{ id: string }>();
+  const id = params.id;
   const [order, setOrder] = useState<Order | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'not_found' | 'error'>('loading');
+  const [reloadKey, setReloadKey] = useState(0);
   const [showPaymentForm, setShowPaymentForm] = useState(false);
 
   useEffect(() => {
-    if (!isAuth || !token) {
-      router.push('/login');
-      return;
-    }
-
-    const fetchOrder = async () => {
-        if(!token) return;
-        setLoading(true);
-      try {
-
-        const res = await apiFetch(`/orders/${id}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-
-        if (res.ok) {
-          const data = await res.json();
-          setOrder(data);
-          // Mostrar formulario si está pendiente de pago
-          if (data.status === 'PENDING_PAYMENT') {
-            setShowPaymentForm(true);
-          }
-        }
-      } catch (error) {
+    let cancelled = false;
+    apiJson<Order>(`/orders/${id}`)
+      .then((data) => {
+        if (cancelled) return;
+        setOrder(data);
+        // Mostrar formulario si está pendiente de pago
+        setShowPaymentForm(data.status === 'PENDING_PAYMENT');
+        setStatus('ready');
+      })
+      .catch((error) => {
         console.error('Error fetching order:', error);
-      } finally {
-        setLoading(false);
-      }
+        if (cancelled) return;
+        const notFound = error instanceof ApiError && (error.status === 404 || error.status === 403);
+        setStatus(notFound ? 'not_found' : 'error');
+      });
+    return () => {
+      cancelled = true;
     };
+  }, [id, reloadKey]);
 
-    fetchOrder();
-  }, [id, token, isAuth, router]);
-
-  if (loading) {
+  if (status === 'loading') {
     return (
       <main className="min-h-screen bg-white flex flex-col justify-between">
         <Navbar />
         <div className="flex justify-center items-center flex-grow">
-          <p className="font-roboto text-sm text-neutral-500 uppercase tracking-widest">Cargando...</p>
+          <p role="status" className="font-roboto text-sm text-neutral-500 uppercase tracking-widest">Cargando...</p>
         </div>
         <Footer />
       </main>
     );
   }
 
-  if (!order) {
+  if (status === 'error') {
+    return (
+      <main className="min-h-screen bg-white flex flex-col justify-between">
+        <Navbar />
+        <div className="flex-grow flex items-center justify-center px-6 pt-24 pb-16">
+          <ErrorState
+            message="No pudimos cargar esta orden."
+            onRetry={() => {
+              setStatus('loading');
+              setReloadKey((k) => k + 1);
+            }}
+          />
+        </div>
+        <Footer />
+      </main>
+    );
+  }
+
+  if (status === 'not_found' || !order) {
     return (
       <main className="min-h-screen bg-white flex flex-col justify-between">
         <Navbar />
         <div className="flex flex-col justify-center items-center flex-grow gap-4">
-          <p className="font-roboto text-sm text-neutral-500 uppercase tracking-widest">Orden no encontrada</p>
+          <h1 className="font-roboto text-sm text-neutral-500 uppercase tracking-widest">Orden no encontrada</h1>
           <Link href="/profile/orders" className="bg-black text-white px-6 py-2 font-oswald text-sm uppercase">
             Volver a Órdenes
           </Link>
@@ -231,14 +219,14 @@ export default function OrderDetailPage() {
                   <div key={item.id} className="flex gap-4 pb-4 border-b border-neutral-100 last:border-0">
                     <div className="w-20 h-20 bg-neutral-100 rounded-sm overflow-hidden flex-shrink-0">
                       <img
-                        src={item.product.images_urls?.[0] || '/placeholder.jpg'}
-                        alt={item.product.name}
+                        src={item.product?.images_urls?.[0] || '/placeholder.jpg'}
+                        alt={item.product?.name}
                         className="w-full h-full object-cover"
                       />
                     </div>
                     <div className="flex-grow">
-                      <h3 className="font-oswald text-sm uppercase">{item.product.name}</h3>
-                      <p className="font-roboto text-xs text-neutral-500">{item.product.brand}</p>
+                      <h3 className="font-oswald text-sm uppercase">{item.product?.name}</h3>
+                      <p className="font-roboto text-xs text-neutral-500">{item.product?.brand}</p>
                       {/* ✅ CORREGIDO: Cálculo unitario */}
                       <p className="font-roboto text-xs text-neutral-500 mt-2">
                         ${Number(item.price_at_moment).toFixed(2)} × {item.quantity}
@@ -295,7 +283,7 @@ export default function OrderDetailPage() {
 
             {/* FORMULARIO DE PAGO (Si está pendiente) */}
             {showPaymentForm && (
-              <PaymentForm orderId={order.id} token={token!} total={Number(order.total_amount)} onSuccess={() => {
+              <PaymentForm orderId={order.id} onSuccess={() => {
                 setShowPaymentForm(false);
                 // window.location.reload();
               }} />
@@ -365,7 +353,7 @@ export default function OrderDetailPage() {
 
                 <div className="mt-6 p-4 bg-white border border-yellow-200 rounded">
                   <p className="font-roboto text-[11px] text-yellow-800 leading-relaxed">
-                    <strong>⚠️ Importante:</strong> Realiza la transferencia y luego sube el comprobante. Si no subes el comprobante ahora, podrás hacerlo después desde tu perfil en "Mis Órdenes".
+                    <strong>⚠️ Importante:</strong> Realiza la transferencia y luego sube el comprobante. Si no subes el comprobante ahora, podrás hacerlo después desde tu perfil en &ldquo;Mis Órdenes&rdquo;.
                   </p>
                 </div>
               </div>
@@ -405,7 +393,7 @@ export default function OrderDetailPage() {
 }
 
 // COMPONENTE DE PAGO
-function PaymentForm({ orderId, token, total, onSuccess }: { orderId: string; token: string; total: number; onSuccess: () => void }) {
+function PaymentForm({ orderId, onSuccess }: { orderId: string; onSuccess: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -421,7 +409,7 @@ function PaymentForm({ orderId, token, total, onSuccess }: { orderId: string; to
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file || !token) return;
+    if (!file) return;
 
     setLoading(true);
 
@@ -434,19 +422,18 @@ function PaymentForm({ orderId, token, total, onSuccess }: { orderId: string; to
 
       const res = await apiFetch(`/payments/upload-evidence/${orderId}`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
 
       if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.message || 'Error al subir comprobante');
+        const errorData = await res.json().catch(() => null);
+        throw new Error(errorData?.message || 'Error al subir comprobante');
       }
 
       toast.success('¡Comprobante recibido! Validaremos tu pago en las próximas horas.');
       onSuccess();
-    } catch (error: any) {
-      toast.error('Error: ' + error.message);
+    } catch (error) {
+      toast.error(errorMessage(error, 'Error al subir comprobante'));
     } finally {
       setLoading(false);
     }

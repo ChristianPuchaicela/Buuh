@@ -11,6 +11,7 @@ import { motion } from "framer-motion";
 import { ShoppingBag, ChevronLeft, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
+import { loginUrl } from "@/lib/safe-return-url";
 
 export default function ProductDetailPage() {
   const params = useParams();
@@ -132,30 +133,33 @@ export default function ProductDetailPage() {
 
           {/* Botón de Acción */}
           <div className="space-y-4">
-            <button 
-              disabled={product.stock <= 0 || !isAuth}
-              onClick={() => {
-                if (!isAuth) {
-                  window.location.href = '/login';
-                  return;
-                }
-                if (product.stock > 0) {
-                  addItem(product);
-                  setAddMessage('✅ Añadido al carrito');
-                  setTimeout(() => setAddMessage(null), 2000);
-                }
-              }}
-              className="group relative w-full overflow-hidden bg-brand text-white py-6 font-black text-xs uppercase tracking-[0.4em] transition-all hover:bg-brand-dark hover:shadow-2xl disabled:bg-neutral-300 disabled:cursor-not-allowed"
-            >
-              <span className="relative z-10 flex items-center justify-center gap-3">
-                <ShoppingBag size={18} />
-                {!isAuth 
-                  ? 'Inicia Sesión para Comprar'
-                  : product.stock > 0 
-                    ? 'Añadir al Carrito' 
-                    : 'Pieza Vendida'}
-              </span>
-            </button>
+            {!isAuth && product.stock > 0 ? (
+              // Invitado: enlace real al login que vuelve a esta pieza (spec 010).
+              <Link
+                href={loginUrl(`/products/${product.slug}`)}
+                className="group relative w-full overflow-hidden bg-brand text-white py-6 font-black text-xs uppercase tracking-[0.4em] transition-all hover:bg-brand-dark hover:shadow-2xl flex items-center justify-center gap-3"
+              >
+                <ShoppingBag size={18} aria-hidden="true" />
+                Inicia Sesión para Comprar
+              </Link>
+            ) : (
+              <button
+                disabled={product.stock <= 0}
+                onClick={() => {
+                  if (product.stock > 0) {
+                    addItem(product);
+                    setAddMessage('✅ Añadido al carrito');
+                    setTimeout(() => setAddMessage(null), 2000);
+                  }
+                }}
+                className="group relative w-full overflow-hidden bg-brand text-white py-6 font-black text-xs uppercase tracking-[0.4em] transition-all hover:bg-brand-dark hover:shadow-2xl disabled:bg-neutral-300 disabled:cursor-not-allowed"
+              >
+                <span className="relative z-10 flex items-center justify-center gap-3">
+                  <ShoppingBag size={18} aria-hidden="true" />
+                  {product.stock > 0 ? 'Añadir al Carrito' : 'Pieza Vendida'}
+                </span>
+              </button>
+            )}
 
             {/* Mensaje de confirmación */}
             {addMessage && (

@@ -4,15 +4,14 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { Product } from "@/types/product";
 
-export interface CartItem extends Product {
-  id: string;
-  name: string;
-  brand: string;
+export interface CartItem extends Omit<Product, "price"> {
+  // Foto del precio al agregar; el carrito lo revalida contra el backend al
+  // entrar (el backend siempre cobra el precio vigente).
   price: number;
   quantity: number;
-  size: string;
-  images_urls: string[];
 }
+
+export type AddItemResult = "added" | "out_of_stock" | "max_reached";
 
 interface CartState {
   items: CartItem[];
@@ -22,11 +21,16 @@ interface CartState {
   // evalúa `name` una vez, al crear el store, así que no puede variar por sesión).
   ownerId: string | null;
 
-  addItem: (product: Product) => void;
+  addItem: (product: Product) => AddItemResult;
   removeItem: (productId: string) => void;
   clearCart: () => void;
-  // Alinea el carrito con el usuario autenticado: si cambió de cuenta
-  // (o pasó de invitado a autenticado, o viceversa), vacía el carrito anterior.
+  // Vacía el carrito y lo desasocia de cualquier cuenta (cierre de sesión voluntario).
+  reset: () => void;
+  // Actualiza el precio de los productos cuyo precio cambió en el backend.
+  updatePrices: (prices: Record<string, number>) => void;
+  // Alinea el carrito con el usuario autenticado. Si entra una cuenta distinta
+  // a la dueña, vacía el carrito. Con userId null (sesión expirada) no hace nada:
+  // el carrito se conserva para cuando vuelva a entrar la misma cuenta.
   syncOwner: (userId: string | null) => void;
 
   getTotalItems: () => number;
@@ -40,52 +44,57 @@ export const useCartStore = create<CartState>()(
       ownerId: null,
 
       syncOwner: (userId) => {
-        if (get().ownerId === userId) return;
+        const { ownerId } = get();
+        if (userId === null || ownerId === userId) return;
+        if (ownerId === null) {
+          set({ ownerId: userId });
+          return;
+        }
         set({ items: [], ownerId: userId });
       },
 
       addItem: (product) => {
         const items = get().items;
         const existing = items.find((i) => i.id === product.id);
+        const stock = Number(product.stock);
+
+        // Sin información de stock no se puede validar: no se agrega.
+        if (!Number.isFinite(stock) || stock < 1) return "out_of_stock";
 
         if (existing) {
-          // 🔒 Validación: no agregar más que el stock disponible
           const newQuantity = existing.quantity + 1;
-          if (newQuantity > product.stock) {
-            console.warn(
-              `Stock insuficiente para ${product.name}. Stock disponible: ${product.stock}, Cantidad solicitada: ${newQuantity}`
-            );
-            return; // No agregar si excede el stock
-          }
+          if (newQuantity > stock) return "max_reached";
 
           set({
-            items: items.map((i) =>
-              i.id === product.id
-                ? { ...i, quantity: newQuantity }
-                : i
-            ),
+            items: items.map((i) => (i.id === product.id ? { ...i, quantity: newQuantity } : i)),
           });
-        } else {
-          // 🔒 Validación: verificar que hay stock al agregar por primera vez
-          if (product.stock < 1) {
-            console.warn(`Producto ${product.name} sin stock disponible`);
-            return;
-          }
-
-          set({
-            items: [...items, { ...product, quantity: 1 }],
-          });
+          return "added";
         }
+
+        set({
+          items: [...items, { ...product, price: Number(product.price), quantity: 1 }],
+        });
+        return "added";
       },
 
       removeItem: (productId) => {
-        set({
-          items: get().items.filter((i) => i.id !== productId),
-        });
+        set({ items: get().items.filter((i) => i.id !== productId) });
       },
 
       clearCart: () => {
         set({ items: [] });
+      },
+
+      reset: () => {
+        set({ items: [], ownerId: null });
+      },
+
+      updatePrices: (prices) => {
+        set({
+          items: get().items.map((i) =>
+            prices[i.id] !== undefined && prices[i.id] !== i.price ? { ...i, price: prices[i.id] } : i
+          ),
+        });
       },
 
       getTotalItems: () => {
@@ -93,10 +102,7 @@ export const useCartStore = create<CartState>()(
       },
 
       getTotalPrice: () => {
-        return get().items.reduce(
-          (total, item) => total + item.price * item.quantity,
-          0
-        );
+        return get().items.reduce((total, item) => total + Number(item.price) * item.quantity, 0);
       },
     }),
     {

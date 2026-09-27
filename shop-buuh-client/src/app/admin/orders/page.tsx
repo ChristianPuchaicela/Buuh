@@ -1,14 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useAuthStore } from '@/store/auth.store';
 import { toast } from '@/store/toast.store';
-import { useRouter } from 'next/navigation';
-import { apiFetch } from '@/lib/api';
+import { apiFetch, apiJson } from '@/lib/api';
+import ErrorState from '@/components/ErrorState';
+import type { Order, OrderStatus } from '@/types/order';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Clock,
-  CheckCircle,
   Truck,
   X,
   MapPin,
@@ -16,20 +14,19 @@ import {
   Phone,
   Package,
   User,
-  Calendar
+  Calendar,
+  ArrowRight
 } from 'lucide-react';
 
 // --- COMPONENTE MODAL (Responsive Mejorado) ---
 interface OrderDetailProps {
-  order: any;
-  token: string;
+  order: Order;
   onClose: () => void;
   onStatusChange: () => void;
 }
 
 const OrderDetailModal: React.FC<OrderDetailProps> = ({
   order,
-  token,
   onClose,
   onStatusChange,
 }) => {
@@ -78,10 +75,7 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
         `/orders/${order.id}/status`,
         {
           method: 'PATCH',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             status: newStatus,
             tracking_number: trackingInput || undefined,
@@ -96,7 +90,7 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
       } else {
         toast.error('Error al actualizar la orden');
       }
-    } catch (error) {
+    } catch {
       toast.error('Error al procesar');
     } finally {
       setLoading(false);
@@ -126,7 +120,7 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
               <p className="font-roboto text-[10px] uppercase tracking-widest opacity-70">
                 Orden
               </p>
-              <h2 className="font-oswald text-2xl sm:text-3xl uppercase tracking-tighter text-black">
+              <h2 className="font-oswald text-2xl sm:text-3xl uppercase tracking-tighter text-white">
                 #{order.id.slice(0, 8).toUpperCase()}
               </h2>
             </div>
@@ -265,7 +259,7 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
                 <Package size={18} /> Productos
               </h3>
               <div className="space-y-3">
-                {order.items?.map((item: any) => (
+                {order.items?.map((item) => (
                   <div
                     key={item.id}
                     className="flex gap-3 p-3 border rounded bg-neutral-50 text-neutral-800"
@@ -368,129 +362,132 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
   );
 };
 
-// --- PÁGINA PRINCIPAL (AdminOrdersPage) ---
-export default function AdminOrdersPage() {
-  const { token, user } = useAuthStore();
-  const router = useRouter();
-  const [orders, setOrders] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+// --- TARJETA DE ORDEN (a nivel de módulo: definida dentro del render se
+// volvía a montar en cada render) ---
+const CARD_STATUS_COLOR: Partial<Record<OrderStatus, string>> = {
+  SHIPPED: 'bg-green-100 text-green-700 border-green-300',
+  COMPLETED: 'bg-green-100 text-green-700 border-green-300',
+  PAID: 'bg-blue-100 text-blue-700 border-blue-300',
+  VERIFYING_PAYMENT: 'bg-orange-100 text-orange-700 border-orange-300',
+  PENDING_PAYMENT: 'bg-yellow-100 text-yellow-700 border-yellow-300',
+  WAITING_PROOF: 'bg-yellow-100 text-yellow-700 border-yellow-300',
+};
 
-  useEffect(() => {
-    if (!token || user?.role !== 'ADMIN') {
-      router.push('/');
-      return;
-    }
-    fetchOrders();
-  }, [token, user, router]);
+const CARD_STATUS_LABEL: Record<OrderStatus, string> = {
+  PENDING_PAYMENT: 'Pendiente',
+  WAITING_PROOF: 'Comprobante',
+  VERIFYING_PAYMENT: 'Por Revisar',
+  PAID: 'Por Enviar',
+  SHIPPED: 'Enviado',
+  COMPLETED: 'Completado',
+  CANCELLED: 'Cancelado',
+};
 
-  const fetchOrders = async () => {
-    try {
-      const res = await apiFetch(`/orders`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const data = await res.json();
-      setOrders(data);
-    } catch (error) {
-      console.error('Error cargando órdenes:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+interface OrderCardProps {
+  order: Order;
+  borderColor: string;
+  onSelect: (order: Order) => void;
+}
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'SHIPPED':
-      case 'COMPLETED':
-        return 'bg-green-100 text-green-700 border-green-300';
-      case 'PAID':
-        return 'bg-blue-100 text-blue-700 border-blue-300';
-      case 'VERIFYING_PAYMENT':
-        return 'bg-orange-100 text-orange-700 border-orange-300';
-      case 'PENDING_PAYMENT':
-      case 'WAITING_PROOF':
-        return 'bg-yellow-100 text-yellow-700 border-yellow-300';
-      default:
-        return 'bg-neutral-100 text-neutral-700 border-neutral-300';
-    }
-  };
-
-  const getStatusLabel = (status: string) => {
-    const labels: Record<string, string> = {
-      PENDING_PAYMENT: 'Pendiente',
-      WAITING_PROOF: 'Comprobante',
-      VERIFYING_PAYMENT: 'Por Revisar',
-      PAID: 'Por Enviar',
-      SHIPPED: 'Enviado',
-      COMPLETED: 'Completado',
-      CANCELLED: 'Cancelado',
-    };
-    return labels[status] || status;
-  };
-
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="font-roboto text-neutral-500 uppercase tracking-widest animate-pulse">
-          Cargando Panel...
-        </p>
-      </div>
-    );
-  }
-
-  const urgentOrders = orders.filter((o) => o.status === 'VERIFYING_PAYMENT');
-  const paidOrders = orders.filter((o) => o.status === 'PAID');
-  const otherOrders = orders.filter(
-    (o) => !['VERIFYING_PAYMENT', 'PAID'].includes(o.status)
-  );
-
-  // Componente de Tarjeta de Orden Reutilizable
-  const OrderCard = ({ order, borderColor, hoverColor }: any) => (
-    <motion.div
+function OrderCard({ order, borderColor, onSelect }: OrderCardProps) {
+  return (
+    <motion.button
+      type="button"
       whileHover={{ scale: 1.01 }}
       whileTap={{ scale: 0.98 }}
-      onClick={() => setSelectedOrder(order)}
-      className={`bg-white border ${borderColor} rounded-lg p-4 cursor-pointer shadow-sm hover:shadow-md transition`}
+      onClick={() => onSelect(order)}
+      className={`block w-full text-left bg-white border ${borderColor} rounded-lg p-4 cursor-pointer shadow-sm hover:shadow-md transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-black`}
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         {/* INFO PRINCIPAL */}
         <div className="flex-grow">
           <div className="flex justify-between sm:justify-start items-center gap-2 mb-1">
-            <p className="font-oswald text-sm uppercase font-bold">
-              #{order.id.slice(0, 8)}
-            </p>
+            <p className="font-oswald text-sm uppercase font-bold">#{order.id.slice(0, 8)}</p>
             <span className="sm:hidden text-[10px] text-neutral-500">
-               {new Date(order.created_at).toLocaleDateString()}
+              {new Date(order.created_at).toLocaleDateString('es-EC')}
             </span>
           </div>
-          
-          <p className="font-roboto text-xs text-neutral-800 font-medium">
-            {order.user?.full_name}
-          </p>
-          <p className="font-roboto text-[10px] text-neutral-500 truncate max-w-[200px]">
-            {order.user?.email}
-          </p>
-          
+
+          <p className="font-roboto text-xs text-neutral-800 font-medium">{order.user?.full_name}</p>
+          <p className="font-roboto text-[10px] text-neutral-500 truncate max-w-[200px]">{order.user?.email}</p>
+
           <div className="mt-2 flex items-center gap-2 text-xs text-neutral-600 bg-neutral-100 w-fit px-2 py-1 rounded">
-            <Package size={12} />
+            <Package size={12} aria-hidden="true" />
             <span>{order.items?.length} items</span>
-            <span className="text-neutral-500">|</span>
+            <span className="text-neutral-500" aria-hidden="true">|</span>
             <span className="font-bold text-black">${Number(order.total_amount).toFixed(2)}</span>
           </div>
         </div>
 
         {/* ESTADO Y ACCIÓN */}
         <div className="flex flex-row sm:flex-col items-center sm:items-end justify-between border-t sm:border-t-0 pt-3 sm:pt-0 mt-2 sm:mt-0">
-          <div className={`px-3 py-1 rounded border font-oswald text-[10px] sm:text-xs uppercase font-bold ${getStatusColor(order.status)}`}>
-            {getStatusLabel(order.status)}
+          <div
+            className={`px-3 py-1 rounded border font-oswald text-[10px] sm:text-xs uppercase font-bold ${
+              CARD_STATUS_COLOR[order.status] ?? 'bg-neutral-100 text-neutral-700 border-neutral-300'
+            }`}
+          >
+            {CARD_STATUS_LABEL[order.status] ?? order.status}
           </div>
           <p className="font-roboto text-[10px] text-neutral-500 sm:mt-2 flex items-center gap-1">
-             Ver Detalles <ArrowRight size={10} />
+            Ver Detalles <ArrowRight size={10} aria-hidden="true" />
           </p>
         </div>
       </div>
-    </motion.div>
+    </motion.button>
   );
+}
+
+// --- PÁGINA PRINCIPAL (AdminOrdersPage) ---
+// El acceso de admin lo verifica app/admin/layout.tsx.
+export default function AdminOrdersPage() {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [reloadKey, setReloadKey] = useState(0);
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    apiJson<Order[]>(`/orders`)
+      .then((data) => {
+        if (cancelled) return;
+        setOrders(data);
+        setStatus('ready');
+      })
+      .catch((error) => {
+        console.error('Error cargando órdenes:', error);
+        if (!cancelled) setStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const reload = () => {
+    setStatus('loading');
+    setReloadKey((k) => k + 1);
+  };
+
+  if (status === 'loading') {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p role="status" className="font-roboto text-neutral-500 uppercase tracking-widest animate-pulse">
+          Cargando Panel...
+        </p>
+      </div>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <ErrorState message="No pudimos cargar las órdenes." onRetry={reload} className="bg-white max-w-lg" />
+      </div>
+    );
+  }
+
+  const urgentOrders = orders.filter((o) => o.status === 'VERIFYING_PAYMENT');
+  const paidOrders = orders.filter((o) => o.status === 'PAID');
+  const otherOrders = orders.filter((o) => !['VERIFYING_PAYMENT', 'PAID'].includes(o.status));
 
   return (
     <main className="min-h-screen bg-neutral-50 pb-20">
@@ -511,6 +508,12 @@ export default function AdminOrdersPage() {
           </div>
         </motion.div>
 
+        {orders.length === 0 && (
+          <p className="font-roboto text-sm text-neutral-500 uppercase tracking-widest text-center py-20">
+            Todavía no hay órdenes.
+          </p>
+        )}
+
         {/* --- SECCIÓN 1: URGENTES --- */}
         {urgentOrders.length > 0 && (
           <motion.section
@@ -524,7 +527,7 @@ export default function AdminOrdersPage() {
             </h2>
             <div className="space-y-3">
               {urgentOrders.map((order) => (
-                <OrderCard key={order.id} order={order} borderColor="border-orange-300" />
+                <OrderCard key={order.id} order={order} borderColor="border-orange-300" onSelect={setSelectedOrder} />
               ))}
             </div>
           </motion.section>
@@ -543,7 +546,7 @@ export default function AdminOrdersPage() {
             </h2>
             <div className="space-y-3">
               {paidOrders.map((order) => (
-                <OrderCard key={order.id} order={order} borderColor="border-blue-300" />
+                <OrderCard key={order.id} order={order} borderColor="border-blue-300" onSelect={setSelectedOrder} />
               ))}
             </div>
           </motion.section>
@@ -561,7 +564,7 @@ export default function AdminOrdersPage() {
             </h2>
             <div className="space-y-3">
               {otherOrders.map((order) => (
-                <OrderCard key={order.id} order={order} borderColor="border-neutral-200" />
+                <OrderCard key={order.id} order={order} borderColor="border-neutral-200" onSelect={setSelectedOrder} />
               ))}
             </div>
           </motion.section>
@@ -572,14 +575,10 @@ export default function AdminOrdersPage() {
       {selectedOrder && (
         <OrderDetailModal
           order={selectedOrder}
-          token={token!}
           onClose={() => setSelectedOrder(null)}
-          onStatusChange={fetchOrders}
+          onStatusChange={reload}
         />
       )}
     </main>
   );
 }
-
-// Icono auxiliar
-import { ArrowRight } from 'lucide-react';

@@ -1,40 +1,65 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/store/auth.store';
 import { motion } from 'framer-motion';
-import { Package, DollarSign, AlertCircle, CheckCircle, Plus, Truck, ArrowRight } from 'lucide-react';
+import { Package, DollarSign, AlertCircle, CheckCircle, Plus, Truck, ArrowRight, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
-import { apiFetch } from '@/lib/api';
+import { apiJson } from '@/lib/api';
+import ErrorState from '@/components/ErrorState';
+import type { Order } from '@/types/order';
 
+interface StatCardProps {
+  label: string;
+  value: string | number;
+  icon: LucideIcon;
+  colorClass: string;
+  borderColor: string;
+}
+
+// Componente de Tarjeta de Estadística (a nivel de módulo: definido dentro
+// del render se volvía a montar en cada render).
+function StatCard({ label, value, icon: Icon, colorClass, borderColor }: StatCardProps) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      className={`bg-white border-l-4 ${borderColor} rounded-r-lg p-5 shadow-sm`}
+    >
+      <div className="flex items-start justify-between">
+        <div>
+          <p className={`font-roboto text-[10px] uppercase tracking-widest mb-1 ${colorClass}`}>{label}</p>
+          <p className="font-oswald text-2xl md:text-3xl font-bold text-neutral-800">{value}</p>
+        </div>
+        <Icon size={24} className={`opacity-80 ${colorClass}`} aria-hidden="true" />
+      </div>
+    </motion.div>
+  );
+}
+
+// El acceso de admin lo verifica app/admin/layout.tsx.
 export default function AdminDashboardPage() {
-  const { token, user } = useAuthStore();
-  const router = useRouter();
-  const [orders, setOrders] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const user = useAuthStore((s) => s.user);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    if (!token || user?.role !== 'ADMIN') {
-      router.push('/');
-      return;
-    }
-    fetchOrders();
-  }, [token, user, router]);
-
-  const fetchOrders = async () => {
-    try {
-      const res = await apiFetch(`/orders`, {
-        headers: { Authorization: `Bearer ${token}` },
+    let cancelled = false;
+    apiJson<Order[]>(`/orders`)
+      .then((data) => {
+        if (cancelled) return;
+        setOrders(data);
+        setStatus('ready');
+      })
+      .catch((error) => {
+        console.error('Error:', error);
+        if (!cancelled) setStatus('error');
       });
-      const data = await res.json();
-      setOrders(data);
-    } catch (error) {
-      console.error('Error:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   const stats = {
     total: orders.length,
@@ -44,36 +69,30 @@ export default function AdminDashboardPage() {
     totalRevenue: orders.reduce((sum, o) => sum + Number(o.total_amount), 0),
   };
 
-  if (loading) {
+  if (status === 'loading') {
     return (
       <div className="flex min-h-full items-center justify-center p-10">
-        <p className="font-roboto text-neutral-500 uppercase tracking-widest animate-pulse text-xs">
+        <p role="status" className="font-roboto text-neutral-500 uppercase tracking-widest animate-pulse text-xs">
           Cargando datos...
         </p>
       </div>
     );
   }
 
-  // Componente de Tarjeta de Estadística
-  const StatCard = ({ label, value, icon: Icon, colorClass, borderColor }: any) => (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      className={`bg-white border-l-4 ${borderColor} rounded-r-lg p-5 shadow-sm`}
-    >
-      <div className="flex items-start justify-between">
-        <div>
-          <p className={`font-roboto text-[10px] uppercase tracking-widest mb-1 ${colorClass}`}>
-            {label}
-          </p>
-          <p className="font-oswald text-2xl md:text-3xl font-bold text-neutral-800">
-            {value}
-          </p>
-        </div>
-        <Icon size={24} className={`opacity-80 ${colorClass.replace('text-', 'text-opacity-100 text-')}`} />
+  if (status === 'error') {
+    return (
+      <div className="flex min-h-full items-center justify-center p-10">
+        <ErrorState
+          message="No pudimos cargar las estadísticas."
+          onRetry={() => {
+            setStatus('loading');
+            setReloadKey((k) => k + 1);
+          }}
+          className="bg-white max-w-lg"
+        />
       </div>
-    </motion.div>
-  );
+    );
+  }
 
   return (
     <main className="p-4 md:p-10 max-w-7xl mx-auto">

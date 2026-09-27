@@ -1,44 +1,58 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useAuthStore } from '@/store/auth.store';
 import Link from 'next/link';
-import { Edit, Plus, Trash2, Search, Package } from 'lucide-react';
-import { apiFetch } from '@/lib/api';
+import { Edit, Plus, Search, Package } from 'lucide-react';
+import { apiJson } from '@/lib/api';
+import ErrorState from '@/components/ErrorState';
+import type { Product } from '@/types/product';
 
+// El acceso de admin lo verifica app/admin/layout.tsx.
 export default function AdminProductsList() {
-  const { token } = useAuthStore();
-  const router = useRouter();
-  const [products, setProducts] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [reloadKey, setReloadKey] = useState(0);
   const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
-    fetchProducts();
-  }, []);
-
-  const fetchProducts = async () => {
-    try {
-      const res = await apiFetch(`/products`);
-      const data = await res.json();
-      setProducts(data);
-    } catch (error) {
-      console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
+    let cancelled = false;
+    apiJson<Product[]>(`/products`)
+      .then((data) => {
+        if (cancelled) return;
+        setProducts(data);
+        setStatus('ready');
+      })
+      .catch((error) => {
+        console.error(error);
+        if (!cancelled) setStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   // Filtrado simple por nombre
-  const filteredProducts = products.filter(p => 
-    p.name.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredProducts = products.filter((p) => p.name.toLowerCase().includes(searchTerm.toLowerCase()));
 
-  if (loading) {
+  if (status === 'loading') {
     return (
       <div className="flex items-center justify-center min-h-screen">
-        <p className="font-oswald animate-pulse text-neutral-500">CARGANDO INVENTARIO...</p>
+        <p role="status" className="font-oswald animate-pulse text-neutral-500">CARGANDO INVENTARIO...</p>
+      </div>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <div className="flex items-center justify-center min-h-screen p-6">
+        <ErrorState
+          message="No pudimos cargar el inventario."
+          onRetry={() => {
+            setStatus('loading');
+            setReloadKey((k) => k + 1);
+          }}
+          className="bg-white max-w-lg"
+        />
       </div>
     );
   }
@@ -70,6 +84,7 @@ export default function AdminProductsList() {
             <input 
                 type="text" 
                 placeholder="Buscar producto por nombre..." 
+                aria-label="Buscar producto por nombre"
                 className="w-full outline-none font-roboto text-sm"
                 onChange={(e) => setSearchTerm(e.target.value)}
             />
@@ -94,6 +109,7 @@ export default function AdminProductsList() {
                     <td className="p-4">
                       <div className="flex items-center gap-3">
                         <div className="w-12 h-12 rounded bg-neutral-100 overflow-hidden flex-shrink-0">
+                            {/* eslint-disable-next-line @next/next/no-img-element -- migración a next/image fuera de esta spec */}
                             <img 
                                 src={product.images_urls?.[0] || '/placeholder.jpg'} 
                                 alt={product.name}
