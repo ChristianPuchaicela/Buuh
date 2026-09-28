@@ -1,4 +1,5 @@
-import { Controller, Post, Get, Body, UseGuards, NotFoundException, Param, Query, Patch, Delete, HttpCode, HttpStatus, HttpException } from '@nestjs/common';
+import { Controller, Post, Get, Body, UseGuards, NotFoundException, BadRequestException, Param, Query, Patch, Delete, HttpStatus, HttpException, Res } from '@nestjs/common';
+import type { Response } from 'express';
 import { JwtAuthGuard } from '../../infrastructure/auth/guards/jwt-auth.guard';
 import { CreateProductUseCase } from '../../application/use-cases/create-product.use-case';
 import { CreateProductDto } from '../../application/dtos/create-product.dto';
@@ -36,6 +37,10 @@ export class ProductController {
     @Query('page') pageParam?: string,
     @Query('limit') limitParam?: string,
   ) {
+    // Un valor fuera del enum llegaba a Postgres y respondía 500 (spec 016, H10).
+    if (gender !== undefined && !Object.values(ProductGender).includes(gender)) {
+      throw new BadRequestException(`gender debe ser uno de: ${Object.values(ProductGender).join(', ')}`);
+    }
     // Paginación opt-in: sin `page`/`limit` se mantiene el comportamiento
     // de siempre (catálogo completo), para no romper a quien ya lo consume así.
     const page = Number(pageParam);
@@ -86,20 +91,23 @@ export class ProductController {
       // Errores HTTP (ej. 400 por imágenes inválidas, spec 013) pasan tal cual;
       // el resto viene del repositorio ("Producto no encontrado").
       if (e instanceof HttpException) throw e;
-      throw new NotFoundException(e.message);
+      // Solo el "no encontrado" del repositorio se traduce; cualquier otro error
+      // queda como 500 genérico, sin exponer su mensaje (spec 016, H10).
+      if (e instanceof Error && e.message === 'Producto no encontrado') throw new NotFoundException(e.message);
+      throw e;
     }
   }
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @Delete(':slug')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  async delete(@Param('slug') slug: string) {
-    try {
-      await this.deleteProductUseCase.execute(slug);
+  async delete(@Param('slug') slug: string, @Res({ passthrough: true }) res: Response) {
+    // Sin pedidos se borra (204); con pedidos se desactiva (200), spec 016.
+    const result = await this.deleteProductUseCase.execute(slug);
+    if (!result.deactivated) {
+      res.status(HttpStatus.NO_CONTENT);
       return;
-    } catch (e) {
-      throw new NotFoundException(e.message);
     }
+    return { deactivated: true, message: 'El producto tiene pedidos: se desactivó y ya no aparece en la tienda' };
   }
 }

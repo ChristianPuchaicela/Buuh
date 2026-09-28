@@ -33,4 +33,25 @@ describe('AllExceptionsFilter', () => {
     expect(unexpected.status).toBe(500);
     expect(JSON.stringify(unexpected.body)).not.toContain('hunter2');
   });
+
+  it('body too large → 413 and invalid JSON → 400 (spec 016)', () => {
+    const tooLarge = Object.assign(new Error('request entity too large'), { status: 413, type: 'entity.too.large' });
+    expect(run(tooLarge)).toMatchObject({ status: 413, body: { message: 'La petición es demasiado grande' } });
+    const badJson = Object.assign(new SyntaxError('Unexpected token'), { status: 400, type: 'entity.parse.failed' });
+    expect(run(badJson).status).toBe(400);
+  });
+
+  it('Postgres invalid format (22P02) → 400 without leaking the database message', () => {
+    const pg = Object.assign(new Error('invalid input syntax for type uuid: "abc"'), { name: 'QueryFailedError', code: '22P02' });
+    const { status, body } = run(pg);
+    expect(status).toBe(400);
+    expect(JSON.stringify(body)).not.toContain('uuid');
+  });
+
+  it('other database errors stay a generic 500', () => {
+    const fk = Object.assign(new Error('violates foreign key constraint "FK_x" on table "order_items"'), { name: 'QueryFailedError', code: '23503' });
+    const { status, body } = run(fk);
+    expect(status).toBe(500);
+    expect(JSON.stringify(body)).not.toContain('FK_x');
+  });
 });

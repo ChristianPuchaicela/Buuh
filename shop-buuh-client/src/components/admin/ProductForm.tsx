@@ -114,7 +114,10 @@ export default function ProductForm({ initialData }: ProductFormProps) {
 
         if (!res.ok) throw new Error("No se pudo eliminar");
 
-        toast.success("Producto eliminado correctamente");
+        // Con pedidos no se borra: se desactiva y sale de la tienda (spec 016).
+        const body = res.status === 200 ? await res.json().catch(() => null) : null;
+        if (body?.deactivated) toast.info(body.message ?? "El producto tiene pedidos: se desactivó");
+        else toast.success("Producto eliminado correctamente");
         router.push('/admin/products');
         router.refresh();
     } catch (error) {

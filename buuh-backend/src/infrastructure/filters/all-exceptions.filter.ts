@@ -33,9 +33,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const request = ctx.getRequest<Request>();
 
     const isHttpException = exception instanceof HttpException;
+    const known = isHttpException ? null : knownClientError(exception);
     const status = isHttpException
       ? exception.getStatus()
-      : HttpStatus.INTERNAL_SERVER_ERROR;
+      : known?.status ?? HttpStatus.INTERNAL_SERVER_ERROR;
 
     const httpBody = isHttpException ? exception.getResponse() : null;
     const isHttpBodyObject = httpBody !== null && typeof httpBody === 'object';
@@ -44,7 +45,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       ? isHttpBodyObject
         ? ((httpBody as Record<string, unknown>).message ?? exception.message)
         : httpBody
-      : 'Ocurrió un error inesperado. Intenta de nuevo en unos minutos.';
+      : known?.message ?? 'Ocurrió un error inesperado. Intenta de nuevo en unos minutos.';
 
     const error = isHttpBodyObject
       ? (httpBody as Record<string, unknown>).error
@@ -52,7 +53,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     // Cualquier error inesperado (no HttpException) o un 5xx real se loguea
     // completo para diagnóstico; nunca se manda ese detalle al cliente.
-    if (!isHttpException || status >= 500) {
+    if ((!isHttpException && !known) || status >= 500) {
       const err = exception as Error;
       this.logger.error(
         `${request.method} ${request.originalUrl} -> ${status}: ${err?.message ?? exception}`,
@@ -76,4 +77,29 @@ export class AllExceptionsFilter implements ExceptionFilter {
       timestamp: new Date().toISOString(),
     });
   }
+}
+
+/**
+ * Errores que no son HttpException pero sí son culpa del cliente (spec 016,
+ * H10). Antes respondían 500. Nunca se devuelve el mensaje original (podría
+ * revelar nombres de tablas o restricciones).
+ */
+function knownClientError(exception: unknown): { status: number; message: string } | null {
+  const e = exception as { status?: unknown; statusCode?: unknown; type?: unknown; code?: unknown; name?: unknown } | null;
+  if (!e || typeof e !== 'object') return null;
+
+  // body-parser (Express): body demasiado grande o JSON inválido.
+  const status = typeof e.status === 'number' ? e.status : typeof e.statusCode === 'number' ? e.statusCode : null;
+  if (e.type === 'entity.too.large' || status === 413) {
+    return { status: HttpStatus.PAYLOAD_TOO_LARGE, message: 'La petición es demasiado grande' };
+  }
+  if (e.type === 'entity.parse.failed') {
+    return { status: HttpStatus.BAD_REQUEST, message: 'El cuerpo de la petición no es JSON válido' };
+  }
+
+  // Postgres 22P02: texto con formato inválido para el tipo (uuid, enum, número).
+  if (e.name === 'QueryFailedError' && e.code === '22P02') {
+    return { status: HttpStatus.BAD_REQUEST, message: 'Algún dato tiene un formato inválido' };
+  }
+  return null;
 }

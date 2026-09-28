@@ -52,6 +52,16 @@ function validateField(field: Field, value: string): string | undefined {
   }
 }
 
+// Máximos del backend (spec 016): el navegador no deja escribir más.
+const MAX_LENGTH: Record<TextField, number> = {
+  full_name: 120,
+  email: 254,
+  phone: 20,
+  street_address: 250,
+  reference: 250,
+  postal_code: 20,
+};
+
 const inputClass = (hasError: boolean) =>
   `w-full border px-4 py-3 focus:outline-none focus:border-black transition font-roboto text-sm text-black bg-white disabled:opacity-50 ${
     hasError ? 'border-red-600' : 'border-neutral-200'
@@ -260,6 +270,7 @@ export default function ShippingForm({ formId, onSubmit, onCostChange, disabled 
         {label}
       </label>
       <input
+        maxLength={MAX_LENGTH[field]}
         {...props}
         {...fieldA11y(field)}
         name={field}

@@ -1,7 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, Index } from 'typeorm';
 import { Order } from './order.entity';
 import { Product } from './product.entity';
 
+// Postgres no indexa solas las claves foráneas (spec 016, H11).
+@Index('IDX_order_items_order', ['order'])
+@Index('IDX_order_items_product', ['product'])
 @Entity('order_items')
 export class OrderItem {
   @PrimaryGeneratedColumn('uuid')

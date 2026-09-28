@@ -9,6 +9,7 @@ import { PaymentEvidence } from './payment-evidence.entity';
   unique: true,
   where: '"provider" IS NOT NULL AND "external_reference" IS NOT NULL',
 })
+@Index('IDX_payments_order', ['order']) // spec 016, H11
 @Entity('payments')
 export class Payment {
   @PrimaryGeneratedColumn('uuid')

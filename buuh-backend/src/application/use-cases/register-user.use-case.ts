@@ -25,8 +25,13 @@ export class RegisterUserUseCase {
       // Los defaults (role, is_vip, etc.) se ponen solos por la Entity
     });
 
-    // 4. Retornar sin el password por seguridad
-    const { password_hash: _, ...result } = newUser;
-    return result;
+    // 4. Solo los datos públicos de la cuenta (nada de hash ni campos internos)
+    return {
+      id: newUser.id,
+      email: newUser.email,
+      full_name: newUser.full_name,
+      role: newUser.role,
+      created_at: newUser.created_at,
+    };
   }
 }

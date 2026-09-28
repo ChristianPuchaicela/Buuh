@@ -15,8 +15,12 @@ export class TypeOrmUserRepository implements IUserRepository {
     return this.typeOrmRepo.findOne({ 
         where: { email },
         // IMPORTANTE: Forzamos a traer el password solo para autenticación
-        select: ['id', 'email', 'password_hash', 'full_name', 'role', 'failed_login_attempts', 'lockout_until'] 
+        select: ['id', 'email', 'password_hash', 'full_name', 'role'] 
     });
+  }
+
+  async findById(id: string): Promise<User | null> {
+    return this.typeOrmRepo.findOne({ where: { id }, select: ['id', 'email', 'role'] });
   }
 
   async create(user: Partial<User>): Promise<User> {

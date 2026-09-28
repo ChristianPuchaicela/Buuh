@@ -52,6 +52,10 @@ services:
       # (spec 009). Quitar esta línea para ver el flujo de producción actual
       # (QR estático, Fase 0). En producción 'fake' está prohibido.
       PAYMENT_PROVIDER: fake
+      # Spec 016: confía en X-Forwarded-For solo desde redes privadas (la red de
+      # Docker y el host). Así las pruebas de qa/ simulan clientes distintos. En
+      # producción se usa el número de proxies reales (por defecto 1).
+      TRUST_PROXY: uniquelocal, loopback
     volumes:
       - ./buuh-backend:/app
       - buuh_backend_node_modules:/app/node_modules

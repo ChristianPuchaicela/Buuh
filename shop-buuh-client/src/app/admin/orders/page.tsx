@@ -444,9 +444,9 @@ function OrderActions({ order, allOrders, onDone }: { order: Order; allOrders: O
                 el pedido se cancela y el pago queda como reembolso pendiente.
               </li>
             )}
-            {warnings.duplicateReferenceOrders.length > 0 && (
+            {warnings.duplicateReferenceOrderIds.length > 0 && (
               <li className="p-3 rounded bg-red-100 text-red-900">
-                <strong>Comprobante repetido</strong> en {warnings.duplicateReferenceOrders.map((o) => `#${shortOrderId(o.id)}`).join(', ')}.
+                <strong>Comprobante repetido</strong> en {warnings.duplicateReferenceOrderIds.map((id) => `#${shortOrderId(id)}`).join(', ')}.
                 Revisa que no sea el mismo pago usado dos veces.
               </li>
             )}
@@ -693,7 +693,7 @@ function OrderCard({ order, borderColor, onSelect, warnings }: OrderCardProps) {
           {warnings && hasWarnings(warnings) && (
             <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Avisos">
               {warnings.unavailable.length > 0 && <WarningBadge tone="red">Prenda ya vendida</WarningBadge>}
-              {warnings.duplicateReferenceOrders.length > 0 && <WarningBadge tone="red">Comprobante repetido</WarningBadge>}
+              {warnings.duplicateReferenceOrderIds.length > 0 && <WarningBadge tone="red">Comprobante repetido</WarningBadge>}
               {warnings.competingOrders.length > 0 && <WarningBadge tone="amber">Otra orden con la misma prenda</WarningBadge>}
               {warnings.stale && <WarningBadge tone="amber">Más de 24 h esperando</WarningBadge>}
             </ul>
@@ -727,18 +727,35 @@ function OrderCard({ order, borderColor, onSelect, warnings }: OrderCardProps) {
 
 // --- PÁGINA PRINCIPAL (AdminOrdersPage) ---
 // El acceso de admin lo verifica app/admin/layout.tsx.
+interface HistoryPage {
+  data: Order[];
+  total: number;
+  page: number;
+  totalPages: number;
+}
+
+// Panel sin descargar todo el historial (spec 016): el trabajo abierto llega
+// completo (GET /pedidos?vista=pendientes) y el historial cerrado, por páginas.
 export default function AdminOrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [history, setHistory] = useState<Order[]>([]);
+  const [historyPage, setHistoryPage] = useState<{ page: number; totalPages: number; total: number }>({ page: 0, totalPages: 1, total: 0 });
+  const [loadingMore, setLoadingMore] = useState(false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    apiJson<Order[]>(`/pedidos`)
-      .then((data) => {
+    Promise.all([
+      apiJson<Order[]>(`/pedidos?vista=pendientes`),
+      apiJson<HistoryPage>(`/pedidos?vista=historial&page=1&limit=20`),
+    ])
+      .then(([open, firstPage]) => {
         if (cancelled) return;
-        setOrders(data);
+        setOrders(open);
+        setHistory(firstPage.data);
+        setHistoryPage({ page: firstPage.page, totalPages: firstPage.totalPages, total: firstPage.total });
         setStatus('ready');
       })
       .catch((error) => {
@@ -753,6 +770,19 @@ export default function AdminOrdersPage() {
   const reload = () => {
     setStatus('loading');
     setReloadKey((k) => k + 1);
+  };
+
+  const loadMoreHistory = async () => {
+    setLoadingMore(true);
+    try {
+      const next = await apiJson<HistoryPage>(`/pedidos?vista=historial&page=${historyPage.page + 1}&limit=20`);
+      setHistory((prev) => [...prev, ...next.data.filter((o) => !prev.some((p) => p.id === o.id))]);
+      setHistoryPage({ page: next.page, totalPages: next.totalPages, total: next.total });
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se pudo cargar más historial'));
+    } finally {
+      setLoadingMore(false);
+    }
   };
 
   if (status === 'loading') {
@@ -779,7 +809,8 @@ export default function AdminOrdersPage() {
   const urgentOrders = orders.filter((o) => o.status === 'VERIFYING_PAYMENT').sort((a, b) => registeredAt(a) - registeredAt(b));
   const refundOrders = refundPendingOrders(orders);
   const paidOrders = orders.filter((o) => o.status === 'PAID');
-  const otherOrders = orders.filter(
+  // En curso: sin pagar y enviados (el resto del trabajo abierto tiene su sección).
+  const inProgressOrders = orders.filter(
     (o) => !['VERIFYING_PAYMENT', 'PAID'].includes(o.status) && !refundOrders.includes(o),
   );
 
@@ -798,11 +829,11 @@ export default function AdminOrdersPage() {
             </p>
           </div>
           <div className="bg-white px-4 py-2 rounded-full border shadow-sm text-xs font-bold uppercase tracking-widest">
-            Total: {orders.length}
+            Abiertas: {orders.length} · Historial: {historyPage.total}
           </div>
         </motion.div>
 
-        {orders.length === 0 && (
+        {orders.length === 0 && history.length === 0 && (
           <p className="font-roboto text-sm text-neutral-500 uppercase tracking-widest text-center py-20">
             Todavía no hay órdenes.
           </p>
@@ -867,21 +898,52 @@ export default function AdminOrdersPage() {
           </motion.section>
         )}
 
-        {/* --- SECCIÓN 3: HISTORIAL --- */}
-        {otherOrders.length > 0 && (
+        {/* --- SECCIÓN 3: EN CURSO (sin pagar y enviados) --- */}
+        {inProgressOrders.length > 0 && (
+          <motion.section
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.25 }}
+            className="mb-8"
+          >
+            <h2 className="font-oswald text-lg md:text-2xl uppercase mb-4 text-neutral-700 flex items-center gap-2">
+              <Truck size={20} aria-hidden="true" /> En curso{' '}
+              <span className="text-xs bg-neutral-200 px-2 py-0.5 rounded-full text-neutral-700">{inProgressOrders.length}</span>
+            </h2>
+            <div className="space-y-3">
+              {inProgressOrders.map((order) => (
+                <OrderCard key={order.id} order={order} borderColor="border-neutral-200" onSelect={setSelectedOrder} />
+              ))}
+            </div>
+          </motion.section>
+        )}
+
+        {/* --- SECCIÓN 4: HISTORIAL (paginado) --- */}
+        {history.length > 0 && (
           <motion.section
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 }}
           >
             <h2 className="font-oswald text-lg md:text-2xl uppercase mb-4 text-neutral-700 flex items-center gap-2">
-              <ClipboardList size={20} aria-hidden="true" /> Historial
+              <ClipboardList size={20} aria-hidden="true" /> Historial{' '}
+              <span className="text-xs bg-neutral-200 px-2 py-0.5 rounded-full text-neutral-700">{historyPage.total}</span>
             </h2>
             <div className="space-y-3">
-              {otherOrders.map((order) => (
+              {history.map((order) => (
                 <OrderCard key={order.id} order={order} borderColor="border-neutral-200" onSelect={setSelectedOrder} />
               ))}
             </div>
+            {historyPage.page < historyPage.totalPages && (
+              <button
+                type="button"
+                onClick={loadMoreHistory}
+                disabled={loadingMore}
+                className="mt-6 w-full border-2 border-neutral-300 py-3 rounded font-oswald uppercase text-sm hover:bg-white disabled:opacity-50"
+              >
+                {loadingMore ? 'Cargando...' : `Cargar más (${history.length} de ${historyPage.total})`}
+              </button>
+            )}
           </motion.section>
         )}
       </div>

@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsArray, ValidateNested, IsUUID, IsInt, Min, IsEmail, IsOptional, ArrayNotEmpty, ArrayMaxSize } from 'class-validator';
+import { IsString, IsNotEmpty, IsArray, ValidateNested, IsUUID, IsInt, Min, IsEmail, IsOptional, ArrayNotEmpty, ArrayMaxSize, MaxLength, Matches, Length } from 'class-validator';
 import { Type } from 'class-transformer';
 
 class OrderItemDto {
@@ -10,37 +10,47 @@ class OrderItemDto {
   quantity: number;
 }
 
+// Límites de longitud (spec 016, H8): antes se aceptaban textos de 50 000
+// caracteres que se guardaban tal cual en la base.
 class ShippingAddressDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(120)
   full_name: string;
 
   @IsEmail()
   @IsNotEmpty()
+  @MaxLength(254)
   email: string;
 
   @IsString()
-  @IsNotEmpty()
+  @Length(7, 20)
+  @Matches(/^[0-9+()\-\s]+$/, { message: 'El teléfono solo puede tener números, espacios, +, - y paréntesis' })
   phone: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(250)
   street_address: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   province: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   city: string; // Cantón
 
   @IsString()
   @IsOptional()
+  @MaxLength(20)
   postal_code?: string;
 
   @IsString()
   @IsOptional()
+  @MaxLength(250)
   reference?: string;
 }
 

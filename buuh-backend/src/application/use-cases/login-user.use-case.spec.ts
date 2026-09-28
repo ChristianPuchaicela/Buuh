@@ -1,111 +1,77 @@
 import { LoginUserUseCase } from './login-user.use-case';
-import { ForbiddenException, UnauthorizedException } from '@nestjs/common';
+import { HttpException, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { UserRole } from '../../domain/enums/app-enums';
+import { LoginAttemptLimiter } from '../services/login-attempt-limiter';
 
 jest.mock('bcrypt');
 
-describe('LoginUserUseCase', () => {
+describe('LoginUserUseCase (spec 016: límite por IP + correo, sin bloqueo de cuenta)', () => {
   let useCase: LoginUserUseCase;
   let userRepository: { findByEmail: jest.Mock; update: jest.Mock };
   let jwtService: { sign: jest.Mock };
+  let limiter: LoginAttemptLimiter;
 
-  const baseUser = () => ({
-    id: 'user-1',
-    email: 'test@buuh.com',
-    password_hash: 'hashed-password',
-    full_name: 'Test User',
-    role: UserRole.CUSTOMER,
-    failed_login_attempts: 0,
-    lockout_until: null as Date | null,
-  });
+  const user = { id: 'user-1', email: 'test@buuh.com', password_hash: 'hashed', full_name: 'Test', role: UserRole.CUSTOMER };
+  const login = (password: string, ip = '1.1.1.1', email = user.email) => useCase.execute({ email, password } as any, ip);
 
   beforeEach(() => {
     jest.clearAllMocks();
-    userRepository = { findByEmail: jest.fn(), update: jest.fn() };
+    userRepository = { findByEmail: jest.fn().mockResolvedValue(user), update: jest.fn() };
     jwtService = { sign: jest.fn().mockReturnValue('signed-jwt') };
-    useCase = new LoginUserUseCase(userRepository as any, jwtService as any);
+    limiter = new LoginAttemptLimiter();
+    useCase = new LoginUserUseCase(userRepository as any, jwtService as any, limiter);
+    (bcrypt.compare as jest.Mock).mockImplementation(async (password: string) => password === 'correcta1');
   });
 
-  it('rejects when the user does not exist', async () => {
+  it('returns a token signed with id, email and role', async () => {
+    const result = await login('correcta1');
+    expect(jwtService.sign).toHaveBeenCalledWith({ sub: 'user-1', email: user.email, role: UserRole.CUSTOMER });
+    expect(result).toMatchObject({ access_token: 'signed-jwt', user: { id: 'user-1', role: UserRole.CUSTOMER } });
+  });
+
+  it('same message for a wrong password and for an unknown email', async () => {
+    await expect(login('mala')).rejects.toThrow('Credenciales inválidas');
+    userRepository.findByEmail.mockResolvedValueOnce(null);
+    await expect(login('mala', '1.1.1.1', 'nadie@buuh.com')).rejects.toThrow('Credenciales inválidas');
+  });
+
+  it('after 5 failures from one IP, that IP gets 429 — even with the right password', async () => {
+    for (let i = 0; i < 5; i++) await expect(login('mala')).rejects.toThrow(UnauthorizedException);
+    const error = await login('correcta1').catch((e) => e);
+    expect(error).toBeInstanceOf(HttpException);
+    expect(error.getStatus()).toBe(429);
+    expect(error.message).toMatch(/Espera 15 minutos/);
+  });
+
+  it('the owner can still log in from another IP (an attacker cannot lock the account)', async () => {
+    for (let i = 0; i < 5; i++) await expect(login('mala', '6.6.6.6')).rejects.toThrow(UnauthorizedException);
+    await expect(login('correcta1', '2.2.2.2')).resolves.toMatchObject({ access_token: 'signed-jwt' });
+    expect(userRepository.update).not.toHaveBeenCalled(); // nada se bloquea en la base
+  });
+
+  it('a successful login resets the counter', async () => {
+    for (let i = 0; i < 4; i++) await expect(login('mala')).rejects.toThrow(UnauthorizedException);
+    await login('correcta1');
+    for (let i = 0; i < 4; i++) await expect(login('mala')).rejects.toThrow(UnauthorizedException);
+    await expect(login('correcta1')).resolves.toBeDefined();
+  });
+
+  it('unknown emails are limited too (the limit does not reveal which accounts exist)', async () => {
     userRepository.findByEmail.mockResolvedValue(null);
-
-    await expect(
-      useCase.execute({ email: 'ghost@buuh.com', password: 'whatever' } as any),
-    ).rejects.toThrow(UnauthorizedException);
+    for (let i = 0; i < 5; i++) await expect(login('x', '1.1.1.1', 'nadie@buuh.com')).rejects.toThrow(UnauthorizedException);
+    await expect(login('x', '1.1.1.1', 'nadie@buuh.com')).rejects.toThrow(/Demasiados intentos/);
   });
+});
 
-  it('rejects while the account is locked out, without even checking the password', async () => {
-    const user = baseUser();
-    user.lockout_until = new Date(Date.now() + 10 * 60_000);
-    userRepository.findByEmail.mockResolvedValue(user);
-
-    await expect(
-      useCase.execute({ email: user.email, password: 'whatever' } as any),
-    ).rejects.toThrow(ForbiddenException);
-    expect(bcrypt.compare).not.toHaveBeenCalled();
-  });
-
-  it('increments failed_login_attempts on a wrong password', async () => {
-    const user = baseUser();
-    user.failed_login_attempts = 2;
-    userRepository.findByEmail.mockResolvedValue(user);
-    (bcrypt.compare as jest.Mock).mockResolvedValue(false);
-
-    await expect(
-      useCase.execute({ email: user.email, password: 'wrong' } as any),
-    ).rejects.toThrow(UnauthorizedException);
-
-    expect(userRepository.update).toHaveBeenCalledWith(
-      expect.objectContaining({ failed_login_attempts: 3 }),
-    );
-  });
-
-  it('locks the account for 30 minutes after the 5th failed attempt (RF-SEC-01)', async () => {
-    const user = baseUser();
-    user.failed_login_attempts = 4;
-    userRepository.findByEmail.mockResolvedValue(user);
-    (bcrypt.compare as jest.Mock).mockResolvedValue(false);
-
-    await expect(
-      useCase.execute({ email: user.email, password: 'wrong' } as any),
-    ).rejects.toThrow(UnauthorizedException);
-
-    const [savedUser] = userRepository.update.mock.calls[0];
-    expect(savedUser.failed_login_attempts).toBe(5);
-    expect(savedUser.lockout_until).toBeInstanceOf(Date);
-    expect(savedUser.lockout_until.getTime()).toBeGreaterThan(Date.now() + 29 * 60_000);
-  });
-
-  it('resets failed attempts and returns a signed token on success', async () => {
-    const user = baseUser();
-    user.failed_login_attempts = 3;
-    userRepository.findByEmail.mockResolvedValue(user);
-    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
-
-    const result = await useCase.execute({ email: user.email, password: 'correct' } as any);
-
-    expect(userRepository.update).toHaveBeenCalledWith(
-      expect.objectContaining({ failed_login_attempts: 0, lockout_until: null }),
-    );
-    expect(jwtService.sign).toHaveBeenCalledWith({
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    });
-    expect(result).toEqual({
-      access_token: 'signed-jwt',
-      user: { id: user.id, email: user.email, role: user.role, full_name: user.full_name },
-    });
-  });
-
-  it('does not touch the record when login succeeds and it was already clean', async () => {
-    const user = baseUser();
-    userRepository.findByEmail.mockResolvedValue(user);
-    (bcrypt.compare as jest.Mock).mockResolvedValue(true);
-
-    await useCase.execute({ email: user.email, password: 'correct' } as any);
-
-    expect(userRepository.update).not.toHaveBeenCalled();
+describe('LoginAttemptLimiter', () => {
+  it('the block expires after 15 minutes', () => {
+    const limiter = new LoginAttemptLimiter();
+    let now = 1_000_000;
+    limiter.now = () => now;
+    for (let i = 0; i < 5; i++) limiter.registerFailure('ip', 'a@b.c');
+    expect(() => limiter.assertAllowed('ip', 'a@b.c')).toThrow(/Demasiados intentos/);
+    now += 15 * 60_000;
+    expect(() => limiter.assertAllowed('ip', 'a@b.c')).not.toThrow();
   });
 });

@@ -53,6 +53,7 @@ Draft → Aprobada → En progreso → Implementada
 | [013](./013-subida-de-imagenes-de-producto.md) | Subida de imágenes de producto (guardadas en la base de datos) | Implementada | ambos |
 | [014](./014-apartado-y-estados-del-pedido.md) | Apartado de prendas al confirmar el pago y máquina de estados del pedido | Implementada | ambos |
 | [015](./015-seo.md) | SEO: páginas de producto indexables, sitemap y vista previa al compartir | Implementada — falta dominio (spec 004) para indexar | frontend |
+| [016](./016-endurecimiento-antes-del-lanzamiento.md) | Endurecimiento antes del lanzamiento (proxy, login, dependencias, índices, panel paginado) | Implementada | ambos |
 
 ### Diferido (sin spec todavía, a propósito)
 

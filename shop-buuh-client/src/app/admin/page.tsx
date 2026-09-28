@@ -6,8 +6,15 @@ import { motion } from 'framer-motion';
 import { Package, DollarSign, AlertCircle, CheckCircle, Plus, Truck, ArrowRight, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { apiJson } from '@/lib/api';
+
+interface OrdersSummary {
+  total: number;
+  por_estado: Record<string, number>;
+  ingresos: string;
+  reembolsos_pendientes: number;
+}
 import ErrorState from '@/components/ErrorState';
-import type { Order } from '@/types/order';
+
 
 interface StatCardProps {
   label: string;
@@ -40,16 +47,17 @@ function StatCard({ label, value, icon: Icon, colorClass, borderColor }: StatCar
 // El acceso de admin lo verifica app/admin/layout.tsx.
 export default function AdminDashboardPage() {
   const user = useAuthStore((s) => s.user);
-  const [orders, setOrders] = useState<Order[]>([]);
+  // Números calculados en SQL (spec 016): ya no se descarga todo el historial.
+  const [summary, setSummary] = useState<OrdersSummary | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    apiJson<Order[]>(`/pedidos`)
+    apiJson<OrdersSummary>(`/pedidos/resumen`)
       .then((data) => {
         if (cancelled) return;
-        setOrders(data);
+        setSummary(data);
         setStatus('ready');
       })
       .catch((error) => {
@@ -61,15 +69,14 @@ export default function AdminDashboardPage() {
     };
   }, [reloadKey]);
 
+  const count = (...states: string[]) => states.reduce((sum, st) => sum + (summary?.por_estado[st] ?? 0), 0);
   const stats = {
-    total: orders.length,
-    pendingVerification: orders.filter((o) => o.status === 'VERIFYING_PAYMENT').length,
-    readyToShip: orders.filter((o) => o.status === 'PAID').length,
-    shipped: orders.filter((o) => o.status === 'SHIPPED' || o.status === 'COMPLETED').length,
-    // Solo pedidos cobrados: los sin pagar y los cancelados no son ingresos (spec 014).
-    totalRevenue: orders
-      .filter((o) => ['PAID', 'SHIPPED', 'COMPLETED'].includes(o.status))
-      .reduce((sum, o) => sum + Number(o.total_amount), 0),
+    total: summary?.total ?? 0,
+    pendingVerification: count('VERIFYING_PAYMENT'),
+    readyToShip: count('PAID'),
+    shipped: count('SHIPPED', 'COMPLETED'),
+    // Solo pedidos cobrados (spec 014): lo calcula el backend.
+    totalRevenue: Number(summary?.ingresos ?? 0),
   };
 
   if (status === 'loading') {

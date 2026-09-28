@@ -79,6 +79,13 @@ describe('CreateOrderUseCase', () => {
     expect(queryRunner.release).toHaveBeenCalled();
   });
 
+  it('only looks up ACTIVE products: a deactivated one is "not found" (spec 016)', async () => {
+    noOpenOrderThen(null);
+    await expect(useCase.execute('user-1', dto as any)).rejects.toThrow(NotFoundException);
+    const productLookup = queryRunner.manager.findOne.mock.calls[1][1];
+    expect(productLookup.where).toEqual({ id: 'prod-1', is_active: true });
+  });
+
   it('rejects when requested quantity exceeds available stock', async () => {
     noOpenOrderThen({ id: 'prod-1', name: 'Camiseta', price: 20, stock: 1 });
 

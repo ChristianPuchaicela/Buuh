@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, CreateDateColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, CreateDateColumn, Index } from 'typeorm';
 import { Payment } from './payment.entity';
 import { PaymentEventType } from '../../../domain/enums/app-enums';
 
@@ -7,6 +7,7 @@ import { PaymentEventType } from '../../../domain/enums/app-enums';
  * pagos, incluidas las rechazadas y las anomalías (spec 009). El payload se
  * guarda SANITIZADO por el adaptador: sin datos personales del pagador ni tokens.
  */
+@Index('IDX_payment_events_payment', ['payment']) // spec 016, H11
 @Entity('payment_events')
 export class PaymentEvent {
   @PrimaryGeneratedColumn('uuid')

@@ -23,10 +23,12 @@ export class User {
   @Column({ default: false })
   is_vip: boolean;
 
-  @Column({ default: 0 })
+  // Obsoletas desde la spec 016 (el límite de login es por IP + correo, en
+  // memoria). select: false para que no salgan en las respuestas de pedidos.
+  @Column({ default: 0, select: false })
   failed_login_attempts: number;
 
-  @Column({ type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamp', nullable: true, select: false })
   lockout_until: Date;
 
   @OneToMany(() => Order, (order) => order.user)

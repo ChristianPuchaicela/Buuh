@@ -7,6 +7,9 @@ import { Payment } from './payment.entity';
 // Pedido abierto por cliente (límite de 1) y vencimiento de sin pagar (spec 014).
 @Index('IDX_orders_open_by_user', ['user'], { where: `"status" IN ('PENDING_PAYMENT', 'VERIFYING_PAYMENT')` })
 @Index('IDX_orders_pending_created', ['created_at'], { where: `"status" = 'PENDING_PAYMENT'` })
+// Pedidos de un cliente y panel del admin ordenado por fecha (spec 016, H11).
+@Index('IDX_orders_user', ['user'])
+@Index('IDX_orders_created', ['created_at'])
 @Entity('orders')
 export class Order {
   @PrimaryGeneratedColumn('uuid')

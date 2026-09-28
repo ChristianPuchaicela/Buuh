@@ -20,19 +20,15 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  // 3. Validación automática: Si el token es válido, esto se ejecuta
-  async validate(payload: any) {
-  const user = await this.userRepository.findByEmail(payload.email);
-
-  if (!user) {
-    throw new UnauthorizedException('Token inválido o usuario no existe');
+  // 3. Validación automática: si la firma es válida, se busca al usuario por id
+  // y se usa su rol ACTUAL de la base (spec 016, H6). Antes se usaba el rol del
+  // token: un admin degradado seguía siendo admin hasta que venciera (1 h).
+  async validate(payload: { sub?: string; id?: string; email?: string }) {
+    const userId = payload.sub || payload.id;
+    const user = userId ? await this.userRepository.findById(userId) : null;
+    if (!user) {
+      throw new UnauthorizedException('Token inválido o usuario no existe');
+    }
+    return { id: user.id, email: user.email, role: user.role };
   }
-
-  if (user.lockout_until && user.lockout_until > new Date()) {
-    throw new UnauthorizedException('Cuenta bloqueada temporalmente');
-  }
-
-  const userId = payload.sub || payload.id;
-  return { id: userId, email: payload.email, role: payload.role };
-}
 }

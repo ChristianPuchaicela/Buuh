@@ -14,6 +14,7 @@ import { FindUserOrdersUseCase } from '../../application/use-cases/find-user-ord
 import { UpdateOrderStatusDto } from '../../application/dtos/update-order-status.dto';
 import { AdminNoteDto } from '../../application/dtos/admin-note.dto';
 import { CancelOrderUseCase } from '../../application/use-cases/cancel-order.use-case';
+import { AdminOrdersUseCase, HISTORY_PAGE_SIZE } from '../../application/use-cases/admin-orders.use-case';
 import { IOrderRepository } from '../../domain/repositories/order.repository.interface';
 
 @Controller(['pedidos', 'orders'])
@@ -25,6 +26,7 @@ export class OrderController {
     private readonly updateOrderStatusUseCase: UpdateOrderStatusUseCase,
     private readonly findUserOrdersUseCase: FindUserOrdersUseCase,
     private readonly cancelOrderUseCase: CancelOrderUseCase,
+    private readonly adminOrdersUseCase: AdminOrdersUseCase,
     @Inject('IOrderRepository')
     private readonly orderRepository: IOrderRepository,
   ) {}
@@ -53,9 +55,18 @@ export class OrderController {
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @Get()
-  async findAll(@Query('page') pageParam?: string, @Query('limit') limitParam?: string) {
+  async findAll(@Query('page') pageParam?: string, @Query('limit') limitParam?: string, @Query('vista') vista?: string) {
     const page = Number(pageParam);
     const limit = Number(limitParam);
+
+    // Panel del admin sin descargar todo el historial (spec 016, H12).
+    if (vista === 'pendientes') return this.adminOrdersUseCase.open();
+    if (vista === 'historial') {
+      const safePage = Number.isInteger(page) && page > 0 ? page : 1;
+      const safeLimit = Number.isInteger(limit) && limit > 0 ? Math.min(limit, 100) : HISTORY_PAGE_SIZE;
+      return this.adminOrdersUseCase.history(safePage, safeLimit);
+    }
+
     const isPaginated = Number.isInteger(page) && page > 0 && Number.isInteger(limit) && limit > 0;
 
     return this.findAllOrdersUseCase.execute(
@@ -83,6 +94,14 @@ async updateStatus(
   return this.updateOrderStatusUseCase.execute(id, dto.status, dto.tracking_number);
 }
 
+  // Números del dashboard calculados en SQL (spec 016, H12). Antes de ':id'.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Get(['resumen', 'summary'])
+  async summary() {
+    return this.adminOrdersUseCase.summary();
+  }
+
     @UseGuards(JwtAuthGuard)
     @Get(['mis-pedidos', 'my-orders'])
     async findMyOrders(@Request() req) {
@@ -92,7 +111,7 @@ async updateStatus(
 
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  async findOne(@Param('id') id: string, @Request() req) {
+  async findOne(@Param('id', ParseUUIDPipe) id: string, @Request() req) {
     const order = await this.orderRepository.findById(id);
 
     if (!order) {

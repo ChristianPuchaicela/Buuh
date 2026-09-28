@@ -1,3 +1,4 @@
+import { HealthController } from './presentation/controllers/health.controller';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -70,7 +71,7 @@ import { ImageModule } from './infrastructure/module/image.module';
     // Imágenes de producto guardadas en Postgres (spec 013)
     ImageModule,
   ],
-  controllers: [],
+  controllers: [HealthController], // GET /salud (spec 016)
   providers: [
     {
       provide: APP_GUARD,

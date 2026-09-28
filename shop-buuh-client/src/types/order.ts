@@ -55,6 +55,8 @@ export interface PaymentInfo {
   // Spec 014: nota del admin y reembolsos.
   admin_note?: string | null;
   refunded_at?: string | null;
+  // Solo en GET /pedidos?vista=pendientes (admin, spec 016): otros pedidos con el mismo comprobante.
+  duplicate_reference_order_ids?: string[];
 }
 
 // REFUND_PENDING/REFUNDED: el dinero llegó pero el pedido no se pudo cumplir (spec 014).

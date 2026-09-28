@@ -20,8 +20,8 @@ export function pendingManualPayment(order: Pick<Order, 'payments'>): PaymentInf
 const productId = (item: OrderItem) => item.product?.id;
 
 export interface VerificationWarnings {
-  /** Otros pedidos con el mismo número de comprobante. */
-  duplicateReferenceOrders: Order[];
+  /** Ids de otros pedidos con el mismo número de comprobante (en todo el historial). */
+  duplicateReferenceOrderIds: string[];
   /** Prendas que ya no tienen stock suficiente: aprobar dejaría un reembolso. */
   unavailable: OrderItem[];
   /** Otros pedidos en verificación con alguna prenda en común. */
@@ -36,9 +36,13 @@ export function verificationWarnings(order: Order, allOrders: Order[], now = Dat
   const registeredAt = payment?.created_at ? new Date(payment.created_at).getTime() : null;
   const others = allOrders.filter((o) => o.id !== order.id);
 
-  const duplicateReferenceOrders = reference
-    ? others.filter((o) => o.payments?.some((p) => normalizeReference(p.external_reference) === reference))
-    : [];
+  // El backend los calcula sobre TODOS los pedidos (spec 016): el panel ya no
+  // descarga el historial completo. Si no viene el dato, se compara con lo cargado.
+  const duplicateReferenceOrderIds =
+    payment?.duplicate_reference_order_ids ??
+    (reference
+      ? others.filter((o) => o.payments?.some((p) => normalizeReference(p.external_reference) === reference)).map((o) => o.id)
+      : []);
 
   const productIds = new Set(order.items.map(productId).filter(Boolean));
   const competingOrders = others
@@ -50,7 +54,7 @@ export function verificationWarnings(order: Order, allOrders: Order[], now = Dat
     });
 
   return {
-    duplicateReferenceOrders,
+    duplicateReferenceOrderIds,
     unavailable: unavailableItems(order),
     competingOrders,
     stale: registeredAt !== null && now - registeredAt > STALE_MS,
@@ -58,7 +62,7 @@ export function verificationWarnings(order: Order, allOrders: Order[], now = Dat
 }
 
 export function hasWarnings(w: VerificationWarnings): boolean {
-  return w.duplicateReferenceOrders.length > 0 || w.unavailable.length > 0 || w.competingOrders.length > 0 || w.stale;
+  return w.duplicateReferenceOrderIds.length > 0 || w.unavailable.length > 0 || w.competingOrders.length > 0 || w.stale;
 }
 
 /** Pedidos cuyo pago hay que devolver. */

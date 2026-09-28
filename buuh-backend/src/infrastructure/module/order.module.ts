@@ -14,6 +14,7 @@ import { FindAllOrdersUseCase } from '../../application/use-cases/find-all-order
 import { FindUserOrdersUseCase } from '../../application/use-cases/find-user-orders.use-case';
 import { UpdateOrderStatusUseCase } from '../../application/use-cases/update-order-status.use-case';
 import { CancelOrderUseCase } from '../../application/use-cases/cancel-order.use-case';
+import { AdminOrdersUseCase } from '../../application/use-cases/admin-orders.use-case';
 import { ExpireUnpaidOrdersUseCase } from '../../application/use-cases/expire-unpaid-orders.use-case';
 import { OrderTransitionService } from '../../application/services/order-transition.service';
 
@@ -28,6 +29,7 @@ import { OrderTransitionService } from '../../application/services/order-transit
     CreateOrderUseCase, ShipOrderUseCase, FindAllOrdersUseCase, UpdateOrderStatusUseCase, FindUserOrdersUseCase,
     OrderTransitionService, // máquina de estados del pedido (spec 014); sin estado propio
     CancelOrderUseCase,
+    AdminOrdersUseCase, // panel del admin paginado (spec 016)
     ExpireUnpaidOrdersUseCase, // vence pedidos sin pagar a las 24 h
 
     {

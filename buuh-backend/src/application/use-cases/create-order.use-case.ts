@@ -66,8 +66,9 @@ export class CreateOrderUseCase {
 
         // 2. Procesar cada producto (Verificar Stock y Calcular Precio)
         for (const itemDto of dto.items) {
-            const product = await queryRunner.manager.findOne(Product, { 
-                where: { id: itemDto.productId } 
+            // Un producto desactivado no existe para la tienda (spec 016, H4).
+            const product = await queryRunner.manager.findOne(Product, {
+                where: { id: itemDto.productId, is_active: true },
             });
 
             if (!product) {

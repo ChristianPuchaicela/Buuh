@@ -1,5 +1,5 @@
 // CORRECCIÓN 1: Añadido 'Request' a los imports
-import { Controller, Post, Body, Get, HttpCode, HttpStatus, UseGuards, Request } from '@nestjs/common';
+import { Controller, Post, Body, Get, HttpCode, HttpStatus, UseGuards, Request, Ip } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../../infrastructure/auth/guards/jwt-auth.guard';
 import { RegisterUserUseCase } from '../../application/use-cases/register-user.use-case';
@@ -31,12 +31,12 @@ export class AuthController {
     return this.registerUserUseCase.execute(dto);
   }
 
-  // Límite propio, más estricto que el global: mitiga credential stuffing por IP
-  // (se suma al bloqueo por cuenta que ya aplica LoginUserUseCase tras 5 intentos fallidos)
+  // Límite propio, más estricto que el global: mitiga credential stuffing por IP.
+  // Además, LoginUserUseCase limita a 5 fallos por IP + correo (spec 016).
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post(['login', 'iniciar-sesion'])
   @HttpCode(HttpStatus.OK)
-  async login(@Body() dto: LoginUserDto) {
-    return this.loginUserUseCase.execute(dto);
+  async login(@Body() dto: LoginUserDto, @Ip() ip: string) {
+    return this.loginUserUseCase.execute(dto, ip);
   }
 }
