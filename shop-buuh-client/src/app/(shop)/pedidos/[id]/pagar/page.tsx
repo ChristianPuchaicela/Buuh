@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowLeft, CheckCircle, Copy, ExternalLink, Landmark, MessageCircle, Smartphone } from 'lucide-react';
 import RequireAuth from '@/components/RequireAuth';
+import DeunaDynamicPayment from '@/components/DeunaDynamicPayment';
 import ErrorState from '@/components/ErrorState';
 import { toast } from '@/store/toast.store';
 import { apiFetch, apiJson, ApiError, errorMessage } from '@/lib/api';
@@ -37,7 +38,12 @@ export default function PaymentPage() {
 
 function Payment() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const [order, setOrder] = useState<Order | null>(null);
+  // Cobro Deuna dinámico con confirmación automática disponible (spec 009, Fase 1).
+  const [deunaDynamic, setDeunaDynamic] = useState(false);
+  // El cliente (o un error) pidió volver al QR estático + comprobante (Fase 0).
+  const [staticFallback, setStaticFallback] = useState(false);
   const [status, setStatus] = useState<'loading' | 'ready' | 'not_found' | 'error'>('loading');
   const [reloadKey, setReloadKey] = useState(0);
   const [method, setMethod] = useState<Method>('deuna');
@@ -46,10 +52,15 @@ function Payment() {
   // Se carga la orden para mostrar el monto exacto a pagar (spec 009, Fase 0).
   useEffect(() => {
     let cancelled = false;
-    apiJson<Order>(`/pedidos/${id}`)
-      .then((data) => {
+    Promise.all([
+      apiJson<Order>(`/pedidos/${id}`),
+      // Si falla, se asume sin cobro dinámico: queda el flujo manual (Fase 0).
+      apiJson<{ deuna_dynamic: boolean }>('/pagos/metodos').catch(() => ({ deuna_dynamic: false })),
+    ])
+      .then(([data, methods]) => {
         if (cancelled) return;
         setOrder(data);
+        setDeunaDynamic(methods.deuna_dynamic);
         setStatus('ready');
       })
       .catch((error) => {
@@ -63,6 +74,17 @@ function Payment() {
   }, [id, reloadKey]);
 
   const shortId = id.slice(0, 8).toUpperCase();
+
+  const handleDeunaPaid = useCallback(() => router.push(`/pedidos/${id}`), [router, id]);
+  const handleDeunaFallback = useCallback((reason: string) => {
+    toast.info(`${reason}. Puedes pagar con el QR de Buuh y enviarnos el comprobante.`);
+    setStaticFallback(true);
+  }, []);
+
+  // El cobro dinámico solo aplica a órdenes PENDING_PAYMENT (el backend
+  // responde 409 en otro estado, p. ej. WAITING_PROOF tras un rechazo).
+  const useDynamicDeuna =
+    method === 'deuna' && deunaDynamic && !staticFallback && order?.status === 'PENDING_PAYMENT';
 
   return (
     <div className="flex-grow flex flex-col">
@@ -125,18 +147,42 @@ function Payment() {
             <MethodSelector method={method} onChange={setMethod} />
 
             {method === 'deuna' ? (
-              <DeunaPanel amount={Number(order.total_amount)} shortId={shortId} />
+              useDynamicDeuna ? (
+                <DeunaDynamicPayment
+                  orderId={id}
+                  shortId={shortId}
+                  onPaid={handleDeunaPaid}
+                  onFallback={handleDeunaFallback}
+                />
+              ) : (
+                <DeunaPanel amount={Number(order.total_amount)} shortId={shortId} />
+              )
             ) : (
               <TransferPanel amount={Number(order.total_amount)} />
             )}
 
-            <ProofForm
-              orderId={id}
-              shortId={shortId}
-              amount={Number(order.total_amount)}
-              method={method}
-              onSuccess={() => setSubmitted(true)}
-            />
+            {useDynamicDeuna ? (
+              // Con confirmación automática no hace falta comprobante; se deja
+              // el flujo manual como respaldo (spec 009, ajuste 3).
+              <p className="font-roboto text-sm text-neutral-600 text-center">
+                ¿Problemas con el código?{' '}
+                <button
+                  type="button"
+                  onClick={() => setStaticFallback(true)}
+                  className="underline font-bold text-black hover:text-brand"
+                >
+                  Paga con el QR de Buuh y envíanos el comprobante
+                </button>
+              </p>
+            ) : (
+              <ProofForm
+                orderId={id}
+                shortId={shortId}
+                amount={Number(order.total_amount)}
+                method={method}
+                onSuccess={() => setSubmitted(true)}
+              />
+            )}
           </motion.div>
         )}
       </section>
@@ -304,51 +350,23 @@ function ProofForm({
   onSuccess: () => void;
 }) {
   const router = useRouter();
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [transactionCode, setTransactionCode] = useState('');
-  const [showOptionalUpload, setShowOptionalUpload] = useState(false);
-
-  // Libera la URL temporal de la vista previa al cambiarla o salir.
-  useEffect(() => {
-    return () => {
-      if (preview) URL.revokeObjectURL(preview);
-    };
-  }, [preview]);
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const selected = e.target.files?.[0];
-    if (!selected) return;
-    if (selected.size > 5 * 1024 * 1024) {
-      toast.error('La imagen supera los 5MB. Elige una más liviana.');
-      e.target.value = '';
-      return;
-    }
-    setFile(selected);
-    setPreview(URL.createObjectURL(selected));
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!transactionCode.trim() && !file) {
+    if (!transactionCode.trim()) {
       toast.error('Por favor ingresa el número de comprobante o referencia bancaria');
       return;
     }
     setLoading(true);
 
     try {
-      const formData = new FormData();
-      if (file) {
-        formData.append('file', file);
-      }
-      if (transactionCode.trim()) {
-        formData.append('transaction_code', transactionCode.trim());
-      }
-
+      // Solo el número de comprobante: la captura va por WhatsApp (spec 009).
       const res = await apiFetch(`/pagos/subir-comprobante/${orderId}`, {
         method: 'POST',
-        body: formData,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transaction_code: transactionCode.trim() }),
       });
 
       if (!res.ok) {
@@ -440,49 +458,10 @@ function ProofForm({
           />
         </div>
 
-        {/* OPCIONAL: SUBIR IMAGEN DIRECTA */}
-        <div className="border border-dashed border-neutral-300 rounded-xl p-4 bg-neutral-50">
-          <button
-            type="button"
-            onClick={() => setShowOptionalUpload(!showOptionalUpload)}
-            className="text-left w-full font-roboto text-xs font-medium text-neutral-600 hover:text-black flex justify-between items-center"
-          >
-            <span>📎 ¿Deseas adjuntar la foto aquí también? (Opcional)</span>
-            <span className="text-xs uppercase font-bold text-neutral-500">{showOptionalUpload ? 'Ocultar' : 'Mostrar'}</span>
-          </button>
-
-          {showOptionalUpload && (
-            <div className="mt-4 pt-4 border-t border-neutral-200">
-              <label className="flex flex-col items-center justify-center border-2 border-dashed border-neutral-300 rounded-lg p-6 cursor-pointer hover:border-black hover:bg-white transition">
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  onChange={handleFileChange}
-                  className="sr-only"
-                />
-                <p className="font-oswald text-xs uppercase text-neutral-700">
-                  {file ? 'Cambiar imagen' : 'Seleccionar foto de comprobante (opcional)'}
-                </p>
-                <p className="font-roboto text-[11px] text-neutral-500 mt-1">
-                  {file ? `Archivo: ${file.name}` : 'PNG, JPG o WEBP (máx. 5MB)'}
-                </p>
-              </label>
-
-              {preview && (
-                <div className="mt-4 border border-green-200 rounded-lg p-3 bg-green-50">
-                  <p className="font-oswald text-xs uppercase mb-2 text-green-800">Vista Previa</p>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- blob local */}
-                  <img src={preview} alt="Vista previa" className="w-full h-48 object-contain rounded" />
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-
         {/* BOTÓN REGISTRAR */}
         <button
           type="submit"
-          disabled={(!transactionCode.trim() && !file) || loading}
+          disabled={!transactionCode.trim() || loading}
           className="w-full bg-black text-white py-4 px-6 rounded-lg font-oswald text-base uppercase tracking-wider hover:bg-neutral-800 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-lg"
         >
           {loading ? 'Registrando pago...' : 'Registrar Pago'}

@@ -1,6 +1,6 @@
 # 008 — Verificación de pagos: datos bancarios únicos y comprobante visible para el admin
 
-**Estado:** Diferida (2026-09-27) — se prioriza la spec 009 (pagos con Deuna). Se retoma junto con la decisión de reemplazar S3 como almacenamiento de comprobantes (el usuario quiere dejar AWS S3; alternativas evaluadas: Cloudflare R2, Supabase Storage, Cloudinary, Postgres `bytea`). Al retomarla, el endpoint de evidencia debe ser agnóstico del proveedor (el backend sirve la imagen) en vez de una URL firmada de S3.
+**Estado:** Reemplazada (2026-09-27) — Christian decidió que los comprobantes de Deuna y transferencia **se envían por WhatsApp** y la app solo registra el número de comprobante: ya no se suben ni se guardan imágenes de comprobantes, así que no hace falta almacenamiento (S3 se elimina) ni ver la imagen en el panel. Lo aplicable de esta spec ya se resolvió en otras: datos bancarios en una sola fuente y la cédula correcta (009, Fase 0); la referencia visible para el admin está en el modal de órdenes. Queda como registro del análisis.
 **Área:** ambos
 **Autor:** Christian (borrador: Claude)
 **Fecha:** 2026-09-27

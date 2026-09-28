@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from '@/store/toast.store';
 import { apiFetch, apiJson } from '@/lib/api';
 import ErrorState from '@/components/ErrorState';
-import type { Order, OrderStatus } from '@/types/order';
+import { autoConfirmedDeunaPayment, type Order, type OrderStatus } from '@/types/order';
 import { useDialog } from '@/lib/use-dialog';
 import { motion } from 'framer-motion';
+import { imageSrc } from '@/lib/image-src';
 import {
   Truck,
   X,
@@ -280,7 +281,7 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
                   >
                     <div className="w-16 h-16 sm:w-20 sm:h-20 rounded overflow-hidden flex-shrink-0 bg-neutral-200 text-neutral-500">
                       <img
-                        src={item.product?.images_urls?.[0] || '/placeholder.jpg'}
+                        src={imageSrc(item.product?.images_urls?.[0])}
                         alt={item.product?.name}
                         className="w-full h-full object-cover"
                       />
@@ -372,6 +373,13 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
 
                 {order.status === 'PAID' && (
                   <div className="space-y-4">
+                    {autoConfirmedDeunaPayment(order) && (
+                      <p className="bg-white rounded-lg p-3 border border-emerald-200 text-xs font-roboto text-emerald-900">
+                        <span className="font-bold">Pagado con Deuna · confirmado automáticamente</span>
+                        {' · Ref. '}
+                        <span className="font-mono">{autoConfirmedDeunaPayment(order)?.external_reference}</span>
+                      </p>
+                    )}
                     <input
                       type="text"
                       placeholder="Número de rastreo (ej: EC123456789)"
@@ -452,6 +460,12 @@ function OrderCard({ order, borderColor, onSelect }: OrderCardProps) {
           <div className="mt-2 flex items-center gap-2 text-xs text-neutral-600 bg-neutral-100 w-fit px-2 py-1 rounded">
             <Package size={12} aria-hidden="true" />
             <span>{order.items?.length} items</span>
+            {autoConfirmedDeunaPayment(order) && (
+              <>
+                <span className="text-neutral-500" aria-hidden="true">|</span>
+                <span className="font-bold text-emerald-700">Deuna · automático</span>
+              </>
+            )}
             <span className="text-neutral-500" aria-hidden="true">|</span>
             <span className="font-bold text-black">${Number(order.total_amount).toFixed(2)}</span>
           </div>

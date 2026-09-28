@@ -1,4 +1,16 @@
 import { CreateProductUseCase } from './create-product.use-case';
+import { ProductImagesService } from './product-images.service';
+
+// Imágenes (spec 013): almacenamiento en memoria vacío; los casos con
+// imágenes se prueban en product-images.service.spec.ts.
+const imagesStub = () =>
+  new ProductImagesService({
+    save: jest.fn(),
+    findContent: jest.fn(),
+    findOwnership: jest.fn().mockResolvedValue([]),
+    assignToProduct: jest.fn(),
+    deleteProductImagesExcept: jest.fn(),
+  });
 import { ConflictException } from '@nestjs/common';
 import { ProductGender } from '../../domain/enums/app-enums';
 
@@ -17,7 +29,7 @@ describe('CreateProductUseCase', () => {
 
   beforeEach(() => {
     productRepository = { findBySlug: jest.fn(), create: jest.fn() };
-    useCase = new CreateProductUseCase(productRepository as any);
+    useCase = new CreateProductUseCase(productRepository as any, imagesStub());
   });
 
   it('derives a URL-safe slug from the product name', async () => {

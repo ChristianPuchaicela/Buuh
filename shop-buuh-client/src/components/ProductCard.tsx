@@ -11,6 +11,7 @@ import { toast } from '@/store/toast.store';
 import { loginUrl } from '@/lib/safe-return-url';
 import type { Product } from '@/types/product';
 
+import { imageSrc } from '@/lib/image-src';
 // La wishlist y otros listados pueden traer el producto sin todos los campos:
 // sin `stock` no se ofrece "+ Carrito" (no se puede validar), se enlaza a la ficha.
 type CardProduct = Pick<Product, 'id' | 'name' | 'slug' | 'price' | 'images_urls'> &
@@ -69,7 +70,7 @@ export default function ProductCard({ product }: { product: CardProduct }) {
         <Link href={href} tabIndex={-1} aria-hidden="true" className="block w-full h-full">
           {/* eslint-disable-next-line @next/next/no-img-element -- migración a next/image fuera de esta spec */}
           <img
-            src={product.images_urls?.[0] || '/placeholder.jpg'}
+            src={imageSrc(product.images_urls?.[0])}
             alt=""
             className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           />

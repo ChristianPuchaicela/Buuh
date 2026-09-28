@@ -46,6 +46,15 @@ export interface PaymentInfo {
   external_reference?: string;
   created_at?: string;
   evidence?: PaymentEvidence;
+  // Spec 009: estado del pago y proveedor del cobro dinámico (Deuna).
+  status?: 'PENDING' | 'APPROVED' | 'EXPIRED' | 'FAILED';
+  provider?: string | null;
+  paid_at?: string | null;
+}
+
+/** Pago Deuna confirmado automáticamente por el proveedor (spec 009), si existe. */
+export function autoConfirmedDeunaPayment(order: Pick<Order, 'payments'>): PaymentInfo | undefined {
+  return order.payments?.find((p) => p.method === 'DEUNA' && p.status === 'APPROVED');
 }
 
 export interface Order {

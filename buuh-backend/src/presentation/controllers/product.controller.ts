@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, UseGuards, NotFoundException, Param, Query, Patch, Delete, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Get, Body, UseGuards, NotFoundException, Param, Query, Patch, Delete, HttpCode, HttpStatus, HttpException } from '@nestjs/common';
 import { JwtAuthGuard } from '../../infrastructure/auth/guards/jwt-auth.guard';
 import { CreateProductUseCase } from '../../application/use-cases/create-product.use-case';
 import { CreateProductDto } from '../../application/dtos/create-product.dto';
@@ -77,6 +77,9 @@ export class ProductController {
     try {
       return await this.updateProductUseCase.execute(slug, dto);
     } catch (e) {
+      // Errores HTTP (ej. 400 por imágenes inválidas, spec 013) pasan tal cual;
+      // el resto viene del repositorio ("Producto no encontrado").
+      if (e instanceof HttpException) throw e;
       throw new NotFoundException(e.message);
     }
   }

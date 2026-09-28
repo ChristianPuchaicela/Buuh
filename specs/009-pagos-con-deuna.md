@@ -1,6 +1,6 @@
 # 009 — Pagos con Deuna (QR dinámico con confirmación automática)
 
-**Estado:** Aprobada (2026-09-27) — D2 resuelta: se mantiene la transferencia como alternativa. D1 (canal) sigue abierta hasta el alta comercial; la implementación arranca con `FakeDeunaGateway`. **Fase 0 (Deuna con QR estático, confirmación manual) implementada** — verificación manual (2026-09-27), pedida por Christian el mismo día con su QR y link de cobro personales. El resto de la spec (QR dinámico + webhook) sigue pendiente.
+**Estado:** Aprobada (2026-09-27) — D2 resuelta: se mantiene la transferencia como alternativa. D1 (canal) sigue abierta hasta el alta comercial; la implementación arranca con `FakeDeunaGateway`. **Fase 0 (QR estático, confirmación manual) y Fase 1 (QR dinámico con confirmación automática, proveedor simulado) implementadas** (2026-09-27). Pendiente solo el adaptador del proveedor real, que depende del alta comercial (D1).
 **Área:** ambos
 **Autor:** Christian (borrador: Claude)
 **Fecha:** 2026-09-27
@@ -29,6 +29,8 @@ Deuna (Banco Pichincha) es el método de pago inmediato más usado en Ecuador. C
 Mientras no exista el alta comercial (D1), Christian quiere cobrar ya por Deuna con su **QR personal estático** (el cliente escanea y escribe el monto a mano) y su **link de cobro personal** (`pagar.deuna.app/...`, válido hasta el 2026-10-27). Ninguno de los dos lleva el monto ni el número de orden, y Buuh no recibe ninguna confirmación: el pago se confirma **igual que la transferencia**, con comprobante y revisión manual. La Fase 0 **no reemplaza** al resto de esta spec (QR dinámico con confirmación automática): es un puente.
 
 ### Comportamiento esperado (Fase 0)
+
+> **Actualización 2026-09-27 (pedida por Christian):** para Deuna y transferencia **no se suben imágenes**. El cliente envía la captura del comprobante **por WhatsApp** y en la app registra solo el **número de comprobante** (obligatorio). El endpoint `subir-comprobante` deja de aceptar archivos y S3 se elimina del backend. Se quita el formulario de comprobante duplicado del detalle de la orden, que enlaza a `/pedidos/[id]/pagar`. Tiene prioridad sobre las menciones a "subir el comprobante" de abajo.
 
 - Como **cliente** con una orden `PENDING_PAYMENT` o `WAITING_PROOF`, en `/orders/[id]/pay` elijo el método: **Deuna** (preseleccionado) o **Transferencia bancaria**.
 - Con **Deuna** veo:
@@ -250,18 +252,42 @@ Detalles que el borrador dejaba abiertos o que la Fase 0 cambió. Tienen priorid
 
 ## Criterios de aceptación
 
-- [ ] Un cliente con una orden `PENDING_PAYMENT` puede generar un cobro Deuna y ve QR, deeplink (en móvil) y contador de expiración.
-- [ ] Generar el cobro dos veces con uno vigente devuelve el mismo `payment_id`.
-- [ ] Otro usuario recibe 403 al generar un cobro o consultar el estado de una orden ajena.
-- [ ] Un webhook con firma válida y monto correcto deja la orden en `PAID` y el pago en `APPROVED` con `paid_at`.
-- [ ] El mismo webhook enviado dos veces produce un solo cambio de estado y un evento `DUPLICATE`.
-- [ ] Un webhook con firma inválida responde 401 y no modifica nada.
-- [ ] Un webhook con monto distinto no marca la orden como pagada y registra `AMOUNT_MISMATCH`.
-- [ ] Un pago confirmado sobre una orden `CANCELLED` registra `PAID_ON_CANCELLED_ORDER` sin cambiar la orden.
-- [ ] El frontend pasa a "Pago confirmado" solo cuando `GET /payments/:id/status` devuelve `APPROVED`.
-- [ ] Un cobro expirado muestra "Generar nuevo código" y el nuevo cobro funciona.
-- [ ] El backend no arranca en producción con `PAYMENT_PROVIDER=fake`.
-- [ ] El admin ve las órdenes Deuna pagadas en "Listas para envío", con método y referencia, sin paso de verificación manual.
+Verificados el 2026-09-27 con `PAYMENT_PROVIDER=fake`:
+- **Tests unitarios:** 5 suites nuevas (gateway simulado, fábrica, webhook, crear cobro, estado). Total del backend: 89 tests, todos pasan.
+- **Prueba de API de punta a punta:** contra la base local real.
+- **Navegador:** con 3 órdenes de prueba insertadas por SQL (la base local no tiene tarifas de envío para crear órdenes por la API) y borradas al terminar.
+
+- [x] Un cliente con una orden `PENDING_PAYMENT` puede generar un cobro Deuna y ve QR, deeplink (en móvil) y contador de expiración. *(El simulado no tiene deeplink: el botón se oculta cuando es null.)*
+- [x] Generar el cobro dos veces con uno vigente devuelve el mismo `payment_id`. *(Probado también por el doble montaje de React en dev: 2 llamadas → 1 pago.)*
+- [x] Otro usuario recibe 403 al generar un cobro o consultar el estado de una orden ajena. *(Tests unitarios; sin sesión → 401 en la prueba de API.)*
+- [x] Un webhook con firma válida y monto correcto deja la orden en `PAID` y el pago en `APPROVED` con `paid_at`.
+- [x] El mismo webhook enviado dos veces produce un solo cambio de estado y un evento `DUPLICATE`.
+- [x] Un webhook con firma inválida responde 401 y no modifica nada.
+- [x] Un webhook con monto distinto no marca la orden como pagada y registra `AMOUNT_MISMATCH`.
+- [x] Un pago confirmado sobre una orden `CANCELLED` registra `PAID_ON_CANCELLED_ORDER` sin cambiar la orden. *(Test unitario.)*
+- [x] El frontend pasa a "Pago confirmado" solo cuando `GET /payments/:id/status` devuelve `APPROVED`.
+- [x] Un cobro expirado muestra "Generar nuevo código" y el nuevo cobro funciona. *(Vencimiento forzado en la base.)*
+- [x] El backend no arranca en producción con `PAYMENT_PROVIDER=fake`. *(Test de la fábrica: lanza error al crear el módulo.)*
+- [x] El admin ve las órdenes Deuna pagadas en "Listas para envío", con método y referencia, sin paso de verificación manual. *(Etiqueta "Deuna · automático" en la tarjeta y nota con la referencia en el modal.)*
+
+Además:
+- Sin `PAYMENT_PROVIDER`, `GET /pagos/metodos` → `deuna_dynamic: false` y la página de pago muestra la Fase 0 sin intentar crear cobros.
+- El enlace de respaldo ("Paga con el QR de Buuh...") cambia al flujo manual.
+- `GET /pedidos/:id` no expone `qr_payload` ni `deeplink`.
+- La auditoría guarda `[webhook omitido]` en lugar del body del webhook, y `payment_events` guarda solo los campos conocidos: un `payer_name` agregado a propósito en la prueba no se guardó.
+
+### Migraciones (nuevo en el proyecto)
+
+- `npm run migration:generate --name=X`, `npm run migration:run`, `npm run migration:revert` (ver `src/infrastructure/database/data-source.ts`).
+- `migrationsRun: true`: se aplican solas al arrancar.
+- Verificado:
+  - Línea base en una base vacía: crea las 9 tablas.
+  - Línea base en la base existente: no hace nada y queda registrada.
+  - `DeunaPayments`: up, down y up otra vez.
+
+### Hallazgo durante la prueba real
+
+`findOne` con `order` y un `select` explícito sin `created_at` fallaba en Postgres ("distinctAlias...") y los tests con mocks no lo detectaban; se corrigió agregando `created_at` al `select`. Es un buen argumento para los tests e2e con base real de la spec 005.
 
 ## Fuera de alcance / futuro
 

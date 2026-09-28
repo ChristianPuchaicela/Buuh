@@ -10,12 +10,12 @@ import {
   ChevronLeft,
   AlertCircle,
   Truck,
-  MessageCircle,
 } from "lucide-react";
 import Link from "next/link";
 import { apiFetch } from "@/lib/api";
 import { toast } from "@/store/toast.store";
 
+import { imageSrc } from "@/lib/image-src";
 export default function ProductDetailPage() {
   const params = useParams();
   const slug = params.slug;
@@ -71,14 +71,10 @@ export default function ProductDetailPage() {
     );
   }
 
+  // Fotos subidas a Buuh (/imagenes/...) se resuelven contra el API (spec 013).
   const images = product.images_urls && product.images_urls.length > 0
-    ? product.images_urls
+    ? product.images_urls.map((url) => imageSrc(url))
     : ['/placeholder.jpg'];
-
-  const waText = encodeURIComponent(
-    `Hola Buuh! 👋 Me interesa la prenda "${product.name}" (${product.brand}, Talla ${product.size}, $${Number(product.price).toFixed(2)}). ¿Sigue disponible?`
-  );
-  const waUrl = `https://wa.me/593993447232?text=${waText}`;
 
   return (
     <div className="bg-white min-h-screen">

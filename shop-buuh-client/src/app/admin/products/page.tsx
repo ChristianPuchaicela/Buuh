@@ -7,6 +7,7 @@ import { apiJson } from '@/lib/api';
 import ErrorState from '@/components/ErrorState';
 import type { Product } from '@/types/product';
 
+import { imageSrc } from '@/lib/image-src';
 // El acceso de admin lo verifica app/admin/layout.tsx.
 export default function AdminProductsList() {
   const [products, setProducts] = useState<Product[]>([]);
@@ -111,7 +112,7 @@ export default function AdminProductsList() {
                         <div className="w-12 h-12 rounded bg-neutral-100 overflow-hidden flex-shrink-0">
                             {/* eslint-disable-next-line @next/next/no-img-element -- migración a next/image fuera de esta spec */}
                             <img 
-                                src={product.images_urls?.[0] || '/placeholder.jpg'} 
+                                src={imageSrc(product.images_urls?.[0])} 
                                 alt={product.name}
                                 className="w-full h-full object-cover" 
                             />

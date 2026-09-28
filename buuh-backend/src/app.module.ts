@@ -12,6 +12,7 @@ import { ShippingModule } from './infrastructure/module/shipping.module';
 import { PaymentModule } from './infrastructure/module/payment.module';
 import { AuthModule } from './infrastructure/module/auth.module';
 import { AuditModule } from './infrastructure/module/audit.module';
+import { ImageModule } from './infrastructure/module/image.module';
 @Module({
   imports: [
     // 1. Configuración global
@@ -66,6 +67,8 @@ import { AuditModule } from './infrastructure/module/audit.module';
     ShippingModule,
     // Módulo de Auditoría
     AuditModule,
+    // Imágenes de producto guardadas en Postgres (spec 013)
+    ImageModule,
   ],
   controllers: [],
   providers: [

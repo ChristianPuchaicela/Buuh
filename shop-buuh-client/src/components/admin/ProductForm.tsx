@@ -9,8 +9,9 @@ import type { Gender, Product } from '@/types/product';
 import { motion } from 'framer-motion';
 import { 
   ArrowLeft, Tag, DollarSign, Package, Layers, Users, FileText, 
-  Image as ImageIcon, Plus, Trash2, Save 
+  Image as ImageIcon, Trash2, Save 
 } from 'lucide-react';
+import ImageUploader, { itemsFromUrls, type ImageItem } from './ImageUploader';
 
 interface ProductFormProps {
   initialData?: Product; // Si recibimos esto, estamos en modo EDITAR
@@ -22,10 +23,10 @@ export default function ProductForm({ initialData }: ProductFormProps) {
   const [loading, setLoading] = useState(false);
   const isEditing = !!initialData; // Booleano para saber el modo
 
-  // Estado de imágenes: Si editamos, usamos las del producto, si no, array vacío
-  const [imageUrls, setImageUrls] = useState<string[]>(
-    initialData?.images_urls?.length ? initialData.images_urls : ['']
-  );
+  // Fotos del producto (spec 013): se suben como archivo; las URLs externas de
+  // productos antiguos se muestran y se pueden quitar, pero no agregar.
+  const [images, setImages] = useState<ImageItem[]>(() => itemsFromUrls(initialData?.images_urls));
+  const uploading = images.some((img) => img.status === 'uploading');
 
   // Estado del formulario: Rellena datos si estamos editando
   const [formData, setFormData] = useState({
@@ -38,35 +39,20 @@ export default function ProductForm({ initialData }: ProductFormProps) {
     description: initialData?.description || '',
   });
 
-  // --- LÓGICA DE IMÁGENES ---
-  const handleImageChange = (index: number, value: string) => {
-    const newImages = [...imageUrls];
-    newImages[index] = value;
-    setImageUrls(newImages);
-  };
-
-  const addImageField = () => setImageUrls([...imageUrls, '']);
-
-  const removeImageField = (index: number) => {
-    if (imageUrls.length === 1) {
-        setImageUrls(['']);
-        return;
-    }
-    const newImages = imageUrls.filter((_, i) => i !== index);
-    setImageUrls(newImages);
-  };
-
   // --- LÓGICA DE SUBMIT (CREAR O EDITAR) ---
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoading(true);
 
-    const cleanImages = imageUrls.filter(url => url.trim() !== '');
-    if (cleanImages.length === 0) {
-        toast.error("Debes agregar al menos una imagen");
-        setLoading(false);
-        return;
+    if (uploading) {
+      toast.info('Espera a que terminen de subirse las fotos');
+      return;
     }
+    const cleanImages = images.filter((img) => img.status === 'done' && img.url).map((img) => img.url as string);
+    if (cleanImages.length === 0) {
+      toast.error('Debes agregar al menos una foto');
+      return;
+    }
+    setLoading(true);
 
     try {
       const payload = {
@@ -80,9 +66,10 @@ export default function ProductForm({ initialData }: ProductFormProps) {
         images_urls: cleanImages
       };
 
-      // 🔄 DINÁMICO: Si editamos es PATCH + ID, si creamos es POST
+      // Editar: PATCH por slug (el backend identifica productos por slug; antes
+      // se enviaba el id y la edición respondía 404).
       const url = isEditing
-        ? `/productos/${initialData.id}`
+        ? `/productos/${initialData.slug}`
         : `/productos`;
 
       const method = isEditing ? 'PATCH' : 'POST';
@@ -103,7 +90,7 @@ export default function ProductForm({ initialData }: ProductFormProps) {
       }
 
       toast.success(isEditing ? '¡Producto actualizado!' : '¡Producto creado!');
-      router.push('/productos');
+      router.push('/admin/products');
       router.refresh(); 
 
     } catch (err) {
@@ -120,7 +107,7 @@ export default function ProductForm({ initialData }: ProductFormProps) {
 
     setLoading(true);
     try {
-        const res = await apiFetch(`/productos/${initialData.id}`, {
+        const res = await apiFetch(`/productos/${initialData.slug}`, {
             method: 'DELETE',
             headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -128,7 +115,7 @@ export default function ProductForm({ initialData }: ProductFormProps) {
         if (!res.ok) throw new Error("No se pudo eliminar");
 
         toast.success("Producto eliminado correctamente");
-        router.push('/productos');
+        router.push('/admin/products');
         router.refresh();
     } catch (error) {
         toast.error(errorMessage(error, 'No se pudo eliminar'));
@@ -303,39 +290,19 @@ export default function ProductForm({ initialData }: ProductFormProps) {
             />
           </div>
 
-           {/* Imágenes */}
-           <div>
-            <label className="flex items-center justify-between text-xs font-black uppercase text-neutral-500 mb-2">
-              <span className="flex items-center gap-2"><ImageIcon size={14} /> Galería</span>
-              <button type="button" onClick={addImageField} className="text-black hover:underline flex items-center gap-1"><Plus size={14} /> Agregar</button>
-            </label>
-            <div className="space-y-3">
-              {imageUrls.map((url, index) => (
-                <div key={index} className="flex items-start gap-3">
-                   <input
-                    type="url"
-                    value={url}
-                    placeholder="https://..."
-                    aria-label={`URL de la imagen ${index + 1}`}
-                    onChange={(e) => handleImageChange(index, e.target.value)}
-                    className="w-full border-b-2 border-neutral-200 p-3 outline-none focus:border-black text-black text-sm"
-                   />
-                   {url && (
-                     <div className="w-10 h-10 rounded border overflow-hidden flex-shrink-0 bg-neutral-100">
-                       <img src={url} alt="" className="w-full h-full object-cover" />
-                     </div>
-                   )}
-                   <button type="button" onClick={() => removeImageField(index)} aria-label={`Quitar imagen ${index + 1}`} className="p-3 text-neutral-500 hover:text-red-500"><Trash2 size={18} /></button>
-                </div>
-              ))}
-            </div>
+          {/* Fotos (spec 013) */}
+          <div>
+            <p className="flex items-center gap-2 text-xs font-black uppercase text-neutral-500 mb-2">
+              <ImageIcon size={14} aria-hidden="true" /> Fotos del producto
+            </p>
+            <ImageUploader items={images} setItems={setImages} disabled={loading} />
           </div>
 
           <button 
-            disabled={loading}
+            disabled={loading || uploading}
             className="w-full bg-brand text-white py-4 rounded-xl font-black uppercase tracking-[0.2em] hover:bg-brand-dark transition-all shadow-xl disabled:bg-neutral-400 flex items-center justify-center gap-2"
           >
-             {loading ? 'Procesando...' : (
+             {loading ? 'Procesando...' : uploading ? 'Subiendo fotos...' : (
                <>
                  <Save size={18} /> {isEditing ? 'Guardar Cambios' : 'Publicar Producto'}
                </>

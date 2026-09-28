@@ -30,11 +30,21 @@ const nextConfig: NextConfig = {
       ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
       : "script-src 'self' 'unsafe-inline'";
 
+    // Imágenes de producto servidas por el API (spec 013): su origen va en
+    // img-src (en dev es http://localhost:3000, que "https:" no cubre) y blob:
+    // para las vistas previas del uploader del admin.
+    let apiOrigin = '';
+    try {
+      apiOrigin = process.env.NEXT_PUBLIC_API_URL ? new URL(process.env.NEXT_PUBLIC_API_URL).origin : '';
+    } catch {
+      apiOrigin = '';
+    }
+
     const csp = [
       "default-src 'self'",
       scriptSrc,
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: https:",
+      `img-src 'self' data: blob: https: ${apiOrigin}`.trim(),
       "font-src 'self' data:",
       // ws://localhost:* es necesario en dev para el socket de Hot Module Reload de Next.js
       "connect-src 'self' https: http://localhost:* ws://localhost:*",

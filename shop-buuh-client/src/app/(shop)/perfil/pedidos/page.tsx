@@ -9,6 +9,7 @@ import ErrorState from '@/components/ErrorState';
 import { apiJson } from '@/lib/api';
 import type { Order, OrderStatus } from '@/types/order';
 
+import { imageSrc } from '@/lib/image-src';
 const STATUS_COLOR: Partial<Record<OrderStatus, string>> = {
   SHIPPED: 'bg-green-50 border-green-200',
   COMPLETED: 'bg-green-50 border-green-200',
@@ -147,7 +148,7 @@ function MyOrders() {
                             <div key={item.id} className="relative w-full aspect-square rounded overflow-hidden bg-neutral-100">
                               {/* eslint-disable-next-line @next/next/no-img-element -- migración a next/image fuera de esta spec */}
                               <img
-                                src={item.product?.images_urls?.[0] || '/placeholder.jpg'}
+                                src={imageSrc(item.product?.images_urls?.[0])}
                                 alt={item.product?.name ?? ''}
                                 className="w-full h-full object-cover"
                               />

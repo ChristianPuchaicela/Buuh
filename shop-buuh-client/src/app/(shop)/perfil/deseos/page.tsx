@@ -30,7 +30,7 @@ function Wishlist() {
       <section className="pt-32 pb-20 px-6 md:px-12 max-w-7xl mx-auto w-full flex-grow">
         {/* --- HEADER --- */}
         <div className="flex items-center gap-4 mb-12 border-b border-neutral-100 pb-8">
-          <Link href="/profile" aria-label="Volver a mi cuenta" className="text-neutral-500 hover:text-black transition">
+          <Link href="/perfil" aria-label="Volver a mi cuenta" className="text-neutral-500 hover:text-black transition">
             <ArrowLeft size={24} strokeWidth={1} />
           </Link>
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>

@@ -14,6 +14,7 @@ import { loginUrl } from "@/lib/safe-return-url";
 import type { ShippingAddress } from "@/types/order";
 import type { Product } from "@/types/product";
 
+import { imageSrc } from '@/lib/image-src';
 const SHIPPING_FORM_ID = "shipping-form";
 
 interface FreshInfo {
@@ -224,7 +225,7 @@ function CartContent() {
                     <div className="w-28 h-28 bg-neutral-100 rounded-sm overflow-hidden flex-shrink-0">
                       {item.images_urls?.length > 0 ? (
                         // eslint-disable-next-line @next/next/no-img-element -- migración a next/image fuera de esta spec
-                        <img src={item.images_urls[0]} alt={item.name} className="w-full h-full object-cover" />
+                        <img src={imageSrc(item.images_urls[0])} alt={item.name} className="w-full h-full object-cover" />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-xs text-neutral-500">
                           Sin Foto

@@ -7,6 +7,7 @@ import { OrderItem } from './order-item.entity';
 import { Payment } from './payment.entity';
 import { PaymentEvidence } from './payment-evidence.entity';
 import { PaymentEvent } from './payment-event.entity';
+import { ProductImage } from './product-image.entity';
 import { AuditLog } from './audit-log.entity';
 import { ShippingRate } from './shipping-rate.entity';
 import { WishlistItem } from './wishlist.entity';
@@ -22,4 +23,5 @@ export const ENTITIES = [
   AuditLog,
   ShippingRate,
   WishlistItem,
+  ProductImage,
 ];

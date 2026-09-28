@@ -1,4 +1,4 @@
-import { Controller, Post, Param, UploadedFile, Body, UseInterceptors, ParseFilePipe, MaxFileSizeValidator, FileTypeValidator, UseGuards, BadRequestException, Patch, Request, Get, Req, Headers, HttpCode, HttpStatus, ParseUUIDPipe, Inject, Optional } from '@nestjs/common';
+import { Controller, Post, Param, Body, UseGuards, Patch, Request, Get, Req, Headers, HttpCode, HttpStatus, ParseUUIDPipe, Inject, Optional } from '@nestjs/common';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { Request as ExpressRequest } from 'express';
 import { Throttle } from '@nestjs/throttler';
@@ -8,9 +8,9 @@ import { HandlePaymentWebhookUseCase } from '../../application/use-cases/handle-
 import { SimulatePaymentWebhookUseCase } from '../../application/use-cases/simulate-payment-webhook.use-case';
 import { SimulatePaymentWebhookDto } from '../../application/dtos/simulate-payment-webhook.dto';
 import { PAYMENT_GATEWAY, PaymentGateway } from '../../application/ports/payment-gateway.port';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../../infrastructure/auth/guards/jwt-auth.guard';
-import { UploadPaymentEvidenceUseCase } from '../../application/use-cases/upload-payment-evidence.use-case';
+import { RegisterPaymentReferenceUseCase } from '../../application/use-cases/register-payment-reference.use-case';
+import { RegisterPaymentReferenceDto } from '../../application/dtos/register-payment-reference.dto';
 import { AdminVerifyPaymentUseCase } from 'src/application/use-cases/admin-verify-payment.use-case';
 import { RolesGuard } from 'src/infrastructure/auth/guards/roles.guard';
 import { Roles } from 'src/infrastructure/auth/decorators/roles.decorator';
@@ -19,7 +19,7 @@ import { UserRole } from 'src/domain/enums/app-enums';
 @Controller(['pagos', 'payments'])
 export class PaymentController {
   constructor(
-      private readonly uploadUseCase: UploadPaymentEvidenceUseCase,
+      private readonly registerReferenceUseCase: RegisterPaymentReferenceUseCase,
       private readonly verifyUseCase: AdminVerifyPaymentUseCase, // <--- Inyectar nuevo caso
       private readonly createDeunaPaymentUseCase: CreateDeunaPaymentUseCase,
       private readonly getPaymentStatusUseCase: GetPaymentStatusUseCase,
@@ -83,33 +83,16 @@ async verifyPayment(
   ) {
     return this.verifyUseCase.execute(paymentId, isApproved, adminNote);
   }
+// Registra el número de comprobante de un pago manual. La captura se envía
+// por WhatsApp: este endpoint ya NO recibe archivos (spec 009, 2026-09-27).
 @UseGuards(JwtAuthGuard)
 @Post(['subir-comprobante/:orderId', 'upload-evidence/:orderId'])
-@UseInterceptors(
-  FileInterceptor('file', {
-    fileFilter: (req, file, cb) => {
-      if (!file) return cb(null, true);
-      if (!file.mimetype.startsWith('image/')) {
-        return cb(
-          new BadRequestException('Only image files are allowed'),
-          false,
-        );
-      }
-      cb(null, true);
-    },
-    limits: {
-      fileSize: 5 * 1024 * 1024, // 5MB
-    },
-  }),
-)
-async uploadEvidence(
+async registerPaymentReference(
   @Request() req,
-  @Param('orderId') orderId: string,
-  @UploadedFile() file: Express.Multer.File | undefined,
-  @Body('transaction_code') transactionCode?: string,
+  @Param('orderId', ParseUUIDPipe) orderId: string,
+  @Body() dto: RegisterPaymentReferenceDto,
 ) {
-  return this.uploadUseCase.execute(orderId, req.user.id, file, transactionCode || '');
+  return this.registerReferenceUseCase.execute(orderId, req.user.id, dto.transaction_code);
 }
-
 
 }

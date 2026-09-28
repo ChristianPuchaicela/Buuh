@@ -8,12 +8,14 @@ import { UpdateProductUseCase } from '../../application/use-cases/update-product
 import { DeleteProductUseCase } from '../../application/use-cases/delete-product.use-case';
 import { Product } from '../database/entities/product.entity';
 import { AuthModule } from './auth.module';
+import { ImageModule } from './image.module';
 
 
 @Module({
   imports: [
       TypeOrmModule.forFeature([Product]),
-      AuthModule
+      AuthModule,
+      ImageModule, // ProductImagesService: asociar imágenes subidas (spec 013)
   ],
   controllers: [ProductController],
   providers: [

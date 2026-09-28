@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import { toast } from '@/store/toast.store';
 import { motion } from 'framer-motion';
-import { Clock, CheckCircle, AlertCircle, Upload, MessageCircle, ExternalLink } from 'lucide-react';
+import { Clock, CheckCircle, AlertCircle, Upload } from 'lucide-react';
 import Link from 'next/link';
-import { apiFetch, apiJson, ApiError, errorMessage } from '@/lib/api';
+import { apiJson, ApiError } from '@/lib/api';
 import RequireAuth from '@/components/RequireAuth';
 import ErrorState from '@/components/ErrorState';
 import type { Order as BaseOrder } from '@/types/order';
 import { BANK_TRANSFER } from '@/lib/payment-config';
 
+import { imageSrc } from '@/lib/image-src';
 type Order = BaseOrder;
 
 // Datos bancarios: única fuente en lib/payment-config.ts (spec 009, Fase 0).
@@ -89,7 +89,6 @@ function OrderDetail() {
   const [order, setOrder] = useState<Order | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'not_found' | 'error'>('loading');
   const [reloadKey, setReloadKey] = useState(0);
-  const [showPaymentForm, setShowPaymentForm] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -98,7 +97,6 @@ function OrderDetail() {
         if (cancelled) return;
         setOrder(data);
         // Mostrar formulario si está pendiente de pago
-        setShowPaymentForm(data.status === 'PENDING_PAYMENT');
         setStatus('ready');
       })
       .catch((error) => {
@@ -212,7 +210,7 @@ function OrderDetail() {
                   <div key={item.id} className="flex gap-4 pb-4 border-b border-neutral-100 last:border-0">
                     <div className="w-20 h-20 bg-neutral-100 rounded-sm overflow-hidden flex-shrink-0">
                       <img
-                        src={item.product?.images_urls?.[0] || '/placeholder.jpg'}
+                        src={imageSrc(item.product?.images_urls?.[0])}
                         alt={item.product?.name}
                         className="w-full h-full object-cover"
                       />
@@ -274,18 +272,9 @@ function OrderDetail() {
               </div>
             </motion.div>
 
-            {/* FORMULARIO DE PAGO (Si está pendiente) */}
-            {showPaymentForm && (
-              <PaymentForm
-                orderId={order.id}
-                orderTotal={Number(order.total_amount)}
-                shortId={order.id.slice(0, 8).toUpperCase()}
-                onSuccess={() => {
-                  setShowPaymentForm(false);
-                  window.location.reload();
-                }}
-              />
-            )}
+            {/* El pago (Deuna / transferencia + comprobante por WhatsApp) se
+                hace en /pedidos/[id]/pagar: botón en la columna derecha.
+                Antes había aquí un formulario duplicado (spec 009, 2026-09-27). */}
           </div>
 
           {/* RESUMEN Y DATOS BANCARIOS */}
@@ -396,160 +385,5 @@ function OrderDetail() {
       </section>
 
     </div>
-  );
-}
-
-// COMPONENTE DE PAGO
-function PaymentForm({
-  orderId,
-  orderTotal,
-  shortId,
-  onSuccess,
-}: {
-  orderId: string;
-  orderTotal: number;
-  shortId: string;
-  onSuccess: () => void;
-}) {
-  const [file, setFile] = useState<File | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [transactionCode, setTransactionCode] = useState('');
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files?.[0]) {
-      const selectedFile = e.target.files[0];
-      setFile(selectedFile);
-      setPreview(URL.createObjectURL(selectedFile));
-    }
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!file && !transactionCode.trim()) {
-      toast.error('Por favor ingresa el número o referencia de tu comprobante');
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const formData = new FormData();
-      if (file) {
-        formData.append('file', file);
-      }
-      if (transactionCode.trim()) {
-        formData.append('transaction_code', transactionCode.trim());
-      }
-
-      const res = await apiFetch(`/pagos/subir-comprobante/${orderId}`, {
-        method: 'POST',
-        body: formData,
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => null);
-        throw new Error(errorData?.message || 'Error al registrar comprobante');
-      }
-
-      toast.success('¡Comprobante recibido! Validaremos tu pago en las próximas horas.');
-      onSuccess();
-    } catch (error) {
-      toast.error(errorMessage(error, 'Error al registrar comprobante'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const waText = encodeURIComponent(
-    `Hola Buuh! 👋 Acabo de realizar el pago de mi orden #${shortId} por $${orderTotal.toFixed(
-      2
-    )}.${transactionCode.trim() ? ` Referencia de comprobante: ${transactionCode.trim()}.` : ''} Adjunto mi comprobante de pago.`
-  );
-  const waUrl = `https://wa.me/593993447232?text=${waText}`;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.3 }}
-      className="border-2 border-green-300 rounded-lg p-6 md:p-8 bg-green-50/70 space-y-6"
-    >
-      <div>
-        <h2 className="font-oswald text-2xl uppercase mb-2 text-green-950">Confirmar Pago</h2>
-        <p className="font-roboto text-xs text-green-900 leading-relaxed">
-          Envíanos tu comprobante por WhatsApp e ingresa tu número de transacción o referencia para procesar tu orden.
-        </p>
-      </div>
-
-      {/* WHATSAPP CTA */}
-      <div className="bg-white rounded-lg p-4 border border-green-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div>
-          <p className="font-oswald text-sm uppercase text-black">Envía la foto de tu comprobante</p>
-          <p className="font-roboto text-xs text-neutral-600">WhatsApp oficial: +593 99 344 7232</p>
-        </div>
-        <a
-          href={waUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white px-4 py-2.5 rounded font-roboto text-xs font-bold uppercase tracking-wider transition whitespace-nowrap"
-        >
-          <MessageCircle size={16} />
-          Enviar a WhatsApp
-          <ExternalLink size={14} />
-        </a>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-5">
-        <div>
-          <label htmlFor="inline-transaction-code" className="block font-roboto text-[11px] font-bold uppercase tracking-widest text-green-900 mb-2">
-            Número o Referencia del Comprobante *
-          </label>
-          <input
-            id="inline-transaction-code"
-            type="text"
-            required={!file}
-            value={transactionCode}
-            onChange={(e) => setTransactionCode(e.target.value)}
-            placeholder="Ej: TRF2026... o número de transacción"
-            className="w-full border border-green-300 bg-white px-4 py-3 rounded font-roboto text-sm focus:outline-none focus:border-green-600 focus:ring-1 focus:ring-green-600"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="inline-proof-file" className="block font-roboto text-[10px] uppercase tracking-widest text-green-800 mb-2">
-            Adjuntar foto de comprobante (Opcional)
-          </label>
-          <input
-            id="inline-proof-file"
-            type="file"
-            accept="image/*"
-            onChange={handleFileChange}
-            className="block w-full text-xs
-              file:mr-4 file:py-2 file:px-4
-              file:rounded file:border-0
-              file:text-xs file:font-semibold
-              file:bg-green-600 file:text-white
-              hover:file:bg-green-700"
-          />
-        </div>
-
-        {preview && (
-          <div>
-            <p className="font-roboto text-[10px] uppercase tracking-widest text-green-700 mb-2">Vista Previa</p>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={preview} alt="Comprobante" className="w-full h-48 object-contain bg-white rounded border border-green-200" />
-          </div>
-        )}
-
-        <button
-          type="submit"
-          disabled={(!file && !transactionCode.trim()) || loading}
-          className="w-full bg-green-700 text-white py-3.5 font-oswald text-sm uppercase tracking-wider hover:bg-green-800 disabled:opacity-50 transition rounded shadow"
-        >
-          {loading ? 'Registrando...' : 'Registrar Pago'}
-        </button>
-      </form>
-    </motion.div>
   );
 }
