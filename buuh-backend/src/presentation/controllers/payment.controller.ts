@@ -11,16 +11,20 @@ import { PAYMENT_GATEWAY, PaymentGateway } from '../../application/ports/payment
 import { JwtAuthGuard } from '../../infrastructure/auth/guards/jwt-auth.guard';
 import { RegisterPaymentReferenceUseCase } from '../../application/use-cases/register-payment-reference.use-case';
 import { RegisterPaymentReferenceDto } from '../../application/dtos/register-payment-reference.dto';
-import { AdminVerifyPaymentUseCase } from 'src/application/use-cases/admin-verify-payment.use-case';
-import { RolesGuard } from 'src/infrastructure/auth/guards/roles.guard';
-import { Roles } from 'src/infrastructure/auth/decorators/roles.decorator';
-import { UserRole } from 'src/domain/enums/app-enums';
+import { AdminVerifyPaymentUseCase } from '../../application/use-cases/admin-verify-payment.use-case';
+import { MarkPaymentRefundedUseCase } from '../../application/use-cases/mark-payment-refunded.use-case';
+import { VerifyPaymentDto } from '../../application/dtos/verify-payment.dto';
+import { AdminNoteDto } from '../../application/dtos/admin-note.dto';
+import { RolesGuard } from '../../infrastructure/auth/guards/roles.guard';
+import { Roles } from '../../infrastructure/auth/decorators/roles.decorator';
+import { UserRole } from '../../domain/enums/app-enums';
 
 @Controller(['pagos', 'payments'])
 export class PaymentController {
   constructor(
       private readonly registerReferenceUseCase: RegisterPaymentReferenceUseCase,
-      private readonly verifyUseCase: AdminVerifyPaymentUseCase, // <--- Inyectar nuevo caso
+      private readonly verifyUseCase: AdminVerifyPaymentUseCase,
+      private readonly markRefundedUseCase: MarkPaymentRefundedUseCase,
       private readonly createDeunaPaymentUseCase: CreateDeunaPaymentUseCase,
       private readonly getPaymentStatusUseCase: GetPaymentStatusUseCase,
       private readonly handlePaymentWebhookUseCase: HandlePaymentWebhookUseCase,
@@ -73,26 +77,34 @@ export class PaymentController {
 
   // ─── Transferencia / comprobante manual ────────────────────────────────
 
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.ADMIN) // <--- Solo ADMIN puede verificar pagos
-@Patch(['verificar/:paymentId', 'verify/:paymentId'])
-async verifyPayment(
-    @Param('paymentId') paymentId: string,
-    @Body('is_approved') isApproved: boolean,
-    @Body('admin_note') adminNote?: string,
-  ) {
-    return this.verifyUseCase.execute(paymentId, isApproved, adminNote);
+  // Aprobar (aparta la prenda) o rechazar (cancela el pedido, motivo
+  // obligatorio) un pago manual. Spec 014.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Patch(['verificar/:paymentId', 'verify/:paymentId'])
+  async verifyPayment(@Param('paymentId', ParseUUIDPipe) paymentId: string, @Body() dto: VerifyPaymentDto) {
+    return this.verifyUseCase.execute(paymentId, dto.is_approved, dto.admin_note);
   }
-// Registra el número de comprobante de un pago manual. La captura se envía
-// por WhatsApp: este endpoint ya NO recibe archivos (spec 009, 2026-09-27).
-@UseGuards(JwtAuthGuard)
-@Post(['subir-comprobante/:orderId', 'upload-evidence/:orderId'])
-async registerPaymentReference(
-  @Request() req,
-  @Param('orderId', ParseUUIDPipe) orderId: string,
-  @Body() dto: RegisterPaymentReferenceDto,
-) {
-  return this.registerReferenceUseCase.execute(orderId, req.user.id, dto.transaction_code);
-}
 
+  // El admin devolvió el dinero de un pago que no se pudo cumplir. Spec 014.
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.ADMIN)
+  @Patch([':paymentId/reembolsado', ':paymentId/refunded'])
+  async markRefunded(@Param('paymentId', ParseUUIDPipe) paymentId: string, @Body() dto: AdminNoteDto) {
+    return this.markRefundedUseCase.execute(paymentId, dto.note);
+  }
+
+  // Registra el número de comprobante de un pago manual. La captura se envía
+  // por WhatsApp: este endpoint ya NO recibe archivos (spec 009, 2026-09-27).
+  // No aparta la prenda: eso pasa cuando el admin aprueba (spec 014).
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @UseGuards(JwtAuthGuard)
+  @Post(['subir-comprobante/:orderId', 'upload-evidence/:orderId'])
+  async registerPaymentReference(
+    @Request() req,
+    @Param('orderId', ParseUUIDPipe) orderId: string,
+    @Body() dto: RegisterPaymentReferenceDto,
+  ) {
+    return this.registerReferenceUseCase.execute(orderId, req.user.id, dto.transaction_code);
+  }
 }

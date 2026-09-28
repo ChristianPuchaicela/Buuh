@@ -9,7 +9,8 @@ import { useCartStore } from "@/store/cart.store";
 import { useAuthStore } from "@/store/auth.store";
 import { toast } from "@/store/toast.store";
 import ShippingForm from "@/components/ShippingForm";
-import { apiFetch, apiJson, errorMessage } from "@/lib/api";
+import { ApiError, apiFetch, apiJson, errorMessage } from "@/lib/api";
+import { whatsappUrl } from "@/lib/payment-config";
 import { loginUrl } from "@/lib/safe-return-url";
 import type { ShippingAddress } from "@/types/order";
 import type { Product } from "@/types/product";
@@ -46,6 +47,8 @@ function CartContent() {
   // Lo guardado en cada CartItem es la foto de cuando se agregó el producto.
   const [fresh, setFresh] = useState<Record<string, FreshInfo>>({});
   const [priceChanges, setPriceChanges] = useState<PriceChange[]>([]);
+  // Pedido abierto (sin pagar o en verificación) que impide crear otro (spec 014).
+  const [openOrderId, setOpenOrderId] = useState<string | null>(null);
 
   // Solo se revalida cuando cambia QUÉ productos hay (no la cantidad ni el
   // precio), así actualizar precios no dispara otra ronda de requests.
@@ -150,6 +153,10 @@ function CartContent() {
       clearCart();
       router.push(`/pedidos/${data.id}/pagar`);
     } catch (error) {
+      if (error instanceof ApiError && error.body?.code === "OPEN_ORDER_EXISTS" && typeof error.body.orderId === "string") {
+        setOpenOrderId(error.body.orderId);
+        return;
+      }
       toast.error(errorMessage(error, "Error al crear la orden"));
     } finally {
       setIsProcessing(false);
@@ -322,6 +329,25 @@ function CartContent() {
               </div>
             )}
 
+            {openOrderId && (
+              <div role="alert" className="mb-4 p-4 bg-amber-50 border border-amber-200 text-amber-900 rounded text-xs space-y-2">
+                <p className="font-bold flex items-center gap-2">
+                  <AlertCircle size={14} aria-hidden="true" className="flex-shrink-0" />
+                  Ya tienes un pedido pendiente
+                </p>
+                <p>
+                  Termínalo antes de hacer otro. Si no lo pagas, se cancela solo a las 24 horas. Si quieres cambiarlo,{" "}
+                  <a href={whatsappUrl(`Hola, quiero cambiar mi pedido #${openOrderId.slice(0, 8).toUpperCase()}`)} target="_blank" rel="noopener noreferrer" className="underline font-bold">
+                    escríbenos por WhatsApp
+                  </a>
+                  . Tu carrito se mantiene.
+                </p>
+                <Link href={`/pedidos/${openOrderId}`} className="inline-block font-roboto font-bold uppercase tracking-wider underline text-black hover:text-brand">
+                  Ir a mi pedido →
+                </Link>
+              </div>
+            )}
+
             {/* Único botón de confirmación: envía el formulario de envío (spec 010) */}
             <button
               type="submit"
@@ -343,6 +369,10 @@ function CartContent() {
                 Tus prendas y datos de envío se guardarán mientras inicias sesión.
               </p>
             )}
+
+            <p className="font-roboto text-[11px] text-neutral-500 text-center mt-3">
+              Las prendas se apartan cuando confirmamos tu pago.
+            </p>
 
             {shippingCost === null && isAuth && (
               <p className="font-roboto text-[10px] text-neutral-500 uppercase tracking-widest text-center mt-4">

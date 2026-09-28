@@ -1,11 +1,11 @@
 import { AdminVerifyPaymentUseCase } from './admin-verify-payment.use-case';
-import { NotFoundException } from '@nestjs/common';
-import { OrderStatus } from '../../domain/enums/app-enums';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
+import { CancellationReason, OrderStatus, PaymentStatus } from '../../domain/enums/app-enums';
 
 function buildQueryRunnerMock() {
   const manager = {
     findOne: jest.fn(),
-    save: jest.fn((...args: any[]) => Promise.resolve(args.length > 1 ? args[1] : args[0])),
+    update: jest.fn().mockResolvedValue({ affected: 1 }),
   };
   return {
     connect: jest.fn(),
@@ -21,11 +21,20 @@ describe('AdminVerifyPaymentUseCase', () => {
   let useCase: AdminVerifyPaymentUseCase;
   let dataSource: any;
   let queryRunner: ReturnType<typeof buildQueryRunnerMock>;
+  let transitions: { confirmPayment: jest.Mock; transition: jest.Mock };
+
+  const payment = { id: 'payment-1', status: PaymentStatus.PENDING, order: { id: 'order-1', status: OrderStatus.VERIFYING_PAYMENT } };
+  const paymentUpdates = () => queryRunner.manager.update.mock.calls.map(([, , changes]) => changes);
 
   beforeEach(() => {
     queryRunner = buildQueryRunnerMock();
     dataSource = { createQueryRunner: jest.fn().mockReturnValue(queryRunner) };
-    useCase = new AdminVerifyPaymentUseCase(dataSource);
+    transitions = {
+      confirmPayment: jest.fn().mockResolvedValue('PAID'),
+      transition: jest.fn().mockResolvedValue(true),
+    };
+    useCase = new AdminVerifyPaymentUseCase(dataSource, transitions as any);
+    queryRunner.manager.findOne.mockResolvedValue(payment);
   });
 
   it('throws when the payment does not exist', async () => {
@@ -35,53 +44,67 @@ describe('AdminVerifyPaymentUseCase', () => {
     expect(queryRunner.rollbackTransaction).toHaveBeenCalled();
   });
 
-  it('approves the payment, marks the order PAID and keeps the reserved stock untouched', async () => {
-    const order = {
-      id: 'order-1',
-      status: OrderStatus.VERIFYING_PAYMENT,
-      items: [{ product: { id: 'prod-1' }, quantity: 2 }],
-    };
-    const evidence = { id: 'evidence-1', user_note: null };
-    const payment = { id: 'payment-1', order, evidence };
-    queryRunner.manager.findOne.mockResolvedValueOnce(payment);
+  it('approves: payment APPROVED with paid_at and the order is confirmed (stock reserved) from VERIFYING_PAYMENT only', async () => {
+    const result = await useCase.execute('payment-1', true, '  Llegó a Pichincha  ');
+
+    const [, criteria, changes] = queryRunner.manager.update.mock.calls[0];
+    expect(criteria).toEqual({ id: 'payment-1', status: PaymentStatus.PENDING });
+    expect(changes).toMatchObject({ status: PaymentStatus.APPROVED, admin_note: 'Llegó a Pichincha' });
+    expect(changes.paid_at).toBeInstanceOf(Date);
+    expect(transitions.confirmPayment).toHaveBeenCalledWith(queryRunner.manager, 'order-1', [OrderStatus.VERIFYING_PAYMENT]);
+    expect(queryRunner.commitTransaction).toHaveBeenCalled();
+    expect(result).toMatchObject({ outcome: 'PAID', new_status: OrderStatus.PAID });
+  });
+
+  it('approves without stock: order cancelled by confirmPayment and the payment is left for refund', async () => {
+    transitions.confirmPayment.mockResolvedValue('OUT_OF_STOCK');
 
     const result = await useCase.execute('payment-1', true);
 
-    expect(order.status).toBe(OrderStatus.PAID);
-    expect(evidence.user_note).toBe('Aprobado por Admin');
-    // No debe consultar productos para restaurar stock en la ruta de aprobación
-    expect(queryRunner.manager.findOne).toHaveBeenCalledTimes(1);
+    expect(paymentUpdates()).toContainEqual({ status: PaymentStatus.REFUND_PENDING });
+    expect(result).toMatchObject({ outcome: 'OUT_OF_STOCK', new_status: OrderStatus.CANCELLED });
     expect(queryRunner.commitTransaction).toHaveBeenCalled();
-    expect(result.new_status).toBe(OrderStatus.PAID);
   });
 
-  it('rejects the payment, reverts the order and restores stock for every item', async () => {
-    const order = {
-      id: 'order-1',
-      status: OrderStatus.VERIFYING_PAYMENT,
-      items: [
-        { product: { id: 'prod-1' }, quantity: 2 },
-        { product: { id: 'prod-2' }, quantity: 1 },
-      ],
-    };
-    const evidence = { id: 'evidence-1', user_note: null };
-    const payment = { id: 'payment-1', order, evidence };
-    const productA = { id: 'prod-1', name: 'Camiseta', stock: 0 };
-    const productB = { id: 'prod-2', name: 'Pantalón', stock: 3 };
+  it('rejects without a reason → 400 before touching the database', async () => {
+    await expect(useCase.execute('payment-1', false)).rejects.toThrow(BadRequestException);
+    await expect(useCase.execute('payment-1', false, '   ')).rejects.toThrow(BadRequestException);
+    expect(dataSource.createQueryRunner).not.toHaveBeenCalled();
+  });
 
-    queryRunner.manager.findOne
-      .mockResolvedValueOnce(payment)
-      .mockResolvedValueOnce(productA)
-      .mockResolvedValueOnce(productB);
+  it('rejects with a reason: payment FAILED, order CANCELLED (PAYMENT_REJECTED) with the note, stock untouched', async () => {
+    const result = await useCase.execute('payment-1', false, 'No recibimos la transferencia');
 
-    const result = await useCase.execute('payment-1', false, 'Comprobante ilegible');
+    expect(paymentUpdates()[0]).toEqual({ status: PaymentStatus.FAILED, admin_note: 'No recibimos la transferencia' });
+    expect(transitions.transition).toHaveBeenCalledWith(
+      queryRunner.manager,
+      'order-1',
+      [OrderStatus.VERIFYING_PAYMENT],
+      OrderStatus.CANCELLED,
+      { cancellation: { reason: CancellationReason.PAYMENT_REJECTED, note: 'No recibimos la transferencia' } },
+    );
+    expect(transitions.confirmPayment).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ outcome: 'REJECTED', new_status: OrderStatus.CANCELLED });
+  });
 
-    expect(order.status).toBe(OrderStatus.WAITING_PROOF);
-    expect(productA.stock).toBe(2);
-    expect(productB.stock).toBe(4);
-    expect(evidence.user_note).toBe('Comprobante ilegible');
-    expect(queryRunner.commitTransaction).toHaveBeenCalled();
-    expect(result.new_status).toBe(OrderStatus.WAITING_PROOF);
+  it('a payment already reviewed (double click, two admins) → 409 and nothing else changes', async () => {
+    queryRunner.manager.update.mockResolvedValueOnce({ affected: 0 });
+
+    await expect(useCase.execute('payment-1', false, 'Falso')).rejects.toThrow(ConflictException);
+    expect(transitions.transition).not.toHaveBeenCalled();
+    expect(transitions.confirmPayment).not.toHaveBeenCalled();
+    expect(queryRunner.rollbackTransaction).toHaveBeenCalled();
+  });
+
+  it('the order left VERIFYING_PAYMENT meanwhile → 409 and rollback (payment claim undone)', async () => {
+    transitions.confirmPayment.mockResolvedValue('STATE_CHANGED');
+    await expect(useCase.execute('payment-1', true)).rejects.toThrow(ConflictException);
+
+    transitions.transition.mockResolvedValue(false);
+    await expect(useCase.execute('payment-1', false, 'Falso')).rejects.toThrow(ConflictException);
+
+    expect(queryRunner.commitTransaction).not.toHaveBeenCalled();
+    expect(queryRunner.rollbackTransaction).toHaveBeenCalledTimes(2);
   });
 
   it('rolls back the transaction if something fails mid-way', async () => {

@@ -41,6 +41,13 @@ export class Payment {
   @Column({ type: 'timestamptz', nullable: true })
   paid_at: Date | null;
 
+  // Nota del admin al aprobar, rechazar o reembolsar (spec 014).
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  admin_note: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  refunded_at: Date | null;
+
   // QR (URL data:/https:) y deeplink del cobro vigente, para volver a
   // mostrarlo. select: false → no viajan en GET /orders (spec 009, ajuste 5).
   @Column({ type: 'text', nullable: true, select: false })

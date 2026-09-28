@@ -1,81 +1,65 @@
-import { Injectable, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Order } from '../../infrastructure/database/entities/order.entity';
 import { OrderStatus } from '../../domain/enums/app-enums';
-import { Product } from '../../infrastructure/database/entities/product.entity';
+import { OrderTransitionService } from '../services/order-transition.service';
+
+// Estados a los que el admin mueve un pedido con este endpoint y desde dónde
+// (spec 014). Pagar, rechazar y cancelar tienen sus propios endpoints porque
+// llevan efectos (stock, pago, motivo).
+const LOGISTICS: Partial<Record<OrderStatus, OrderStatus>> = {
+  [OrderStatus.SHIPPED]: OrderStatus.PAID,
+  [OrderStatus.COMPLETED]: OrderStatus.SHIPPED,
+};
 
 @Injectable()
 export class UpdateOrderStatusUseCase {
-  private readonly logger = new Logger(UpdateOrderStatusUseCase.name);
-
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly transitions: OrderTransitionService,
+  ) {}
 
   async execute(orderId: string, newStatus: OrderStatus, tracking_number?: string) {
+    const from = LOGISTICS[newStatus];
+    if (!from) {
+      const hint =
+        newStatus === OrderStatus.PAID
+          ? 'Para marcar un pedido como pagado, aprueba su pago'
+          : newStatus === OrderStatus.CANCELLED
+            ? 'Para cancelar, usa "Cancelar pedido" o "Rechazar pago"'
+            : `No se puede cambiar un pedido a ${newStatus} manualmente`;
+      throw new BadRequestException(hint);
+    }
+
+    const tracking = tracking_number?.trim();
+    if (newStatus === OrderStatus.SHIPPED && !tracking) {
+      throw new BadRequestException('Ingresa el número de guía para marcar el pedido como enviado');
+    }
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
 
     try {
-      const order = await queryRunner.manager.findOne(Order, {
-        where: { id: orderId },
-        relations: ['items', 'items.product']
+      const order = await queryRunner.manager.findOne(Order, { where: { id: orderId } });
+      if (!order) throw new NotFoundException('Orden no encontrada');
+
+      const moved = await this.transitions.transition(queryRunner.manager, orderId, [from], newStatus, {
+        ...(tracking ? { tracking_number: tracking } : {}),
       });
-
-      if (!order) {
-        throw new NotFoundException('Orden no encontrada');
+      if (!moved) {
+        throw new ConflictException(`No se puede cambiar de ${order.status} a ${newStatus}`);
       }
 
-      const validTransitions: Record<OrderStatus, OrderStatus[]> = {
-        [OrderStatus.PENDING_PAYMENT]: [OrderStatus.WAITING_PROOF, OrderStatus.CANCELLED],
-        [OrderStatus.WAITING_PROOF]: [OrderStatus.VERIFYING_PAYMENT, OrderStatus.CANCELLED],
-        [OrderStatus.VERIFYING_PAYMENT]: [OrderStatus.PAID, OrderStatus.CANCELLED],
-        [OrderStatus.PAID]: [OrderStatus.SHIPPED],
-        [OrderStatus.SHIPPED]: [OrderStatus.COMPLETED],
-        [OrderStatus.COMPLETED]: [],
-        [OrderStatus.CANCELLED]: [],
-      };
-
-      const allowed = validTransitions[order.status] || [];
-
-      if (!allowed.includes(newStatus)) {
-        throw new BadRequestException(
-          `No se puede cambiar de ${order.status} a ${newStatus}`,
-        );
-      }
-
-      // 🔄 Si se cancela, restaurar el stock
-      if (newStatus === OrderStatus.CANCELLED && order.items) {
-        for (const item of order.items) {
-          const product = await queryRunner.manager.findOne(Product, {
-            where: { id: item.product.id }
-          });
-          
-          if (product) {
-            product.stock += item.quantity;
-            await queryRunner.manager.save(product);
-            this.logger.log(`Stock restaurado para ${product.name}: +${item.quantity}`);
-          }
-        }
-      }
-
-      const previousStatus = order.status;
-      order.status = newStatus;
-
-      if (tracking_number) {
-        order.tracking_number = tracking_number;
-      }
-
-      await queryRunner.manager.save(order);
       await queryRunner.commitTransaction();
 
       return {
-        message: newStatus === OrderStatus.CANCELLED ? 'Orden cancelada - Stock restaurado' : 'Estado de la orden actualizado',
+        message: 'Estado de la orden actualizado',
         id: order.id,
-        previous_status: previousStatus,
+        previous_status: order.status,
         new_status: newStatus,
-        tracking_number: order.tracking_number || null
+        tracking_number: tracking ?? order.tracking_number ?? null,
       };
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
       throw error;

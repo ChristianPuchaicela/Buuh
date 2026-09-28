@@ -18,6 +18,10 @@ import type { Request, Response } from 'express';
  * `error`, `path`, `timestamp`) para TODO lo que sale del API, y loguea
  * server-side cualquier error 5xx o no controlado con su stack completo para
  * poder diagnosticarlo, sin exponer nunca ese detalle en la respuesta HTTP.
+ *
+ * Los errores 4xx conservan los campos extra que el código lanzó a propósito
+ * (p. ej. `code` y `orderId` del 409 OPEN_ORDER_EXISTS, spec 014), para que el
+ * frontend pueda actuar. En los 5xx nunca se agrega nada.
  */
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
@@ -56,7 +60,15 @@ export class AllExceptionsFilter implements ExceptionFilter {
       );
     }
 
+    const extra: Record<string, unknown> = {};
+    if (isHttpBodyObject && status < 500) {
+      for (const [key, value] of Object.entries(httpBody as Record<string, unknown>)) {
+        if (!['statusCode', 'message', 'error'].includes(key)) extra[key] = value;
+      }
+    }
+
     response.status(status).json({
+      ...extra,
       statusCode: status,
       error,
       message,

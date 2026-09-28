@@ -4,19 +4,23 @@ import { useCallback, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowLeft, CheckCircle, Copy, ExternalLink, Landmark, MessageCircle, Smartphone } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle, Copy, ExternalLink, Landmark, MessageCircle, Smartphone } from 'lucide-react';
 import RequireAuth from '@/components/RequireAuth';
 import DeunaDynamicPayment from '@/components/DeunaDynamicPayment';
 import ErrorState from '@/components/ErrorState';
 import { toast } from '@/store/toast.store';
 import { apiFetch, apiJson, ApiError, errorMessage } from '@/lib/api';
-import { BANK_TRANSFER, DEUNA_STATIC, isDeunaLinkActive } from '@/lib/payment-config';
-import type { Order, OrderStatus } from '@/types/order';
+import { BANK_TRANSFER, DEUNA_STATIC, isDeunaLinkActive, whatsappUrl } from '@/lib/payment-config';
+import { unavailableItems, type Order, type OrderStatus } from '@/types/order';
 
 type Method = 'deuna' | 'transfer';
 
-// Estados en los que el backend acepta un comprobante (upload-payment-evidence).
-const PAYABLE: OrderStatus[] = ['PENDING_PAYMENT', 'WAITING_PROOF'];
+// Estados en los que el backend acepta un comprobante (spec 014: solo sin pagar).
+const PAYABLE: OrderStatus[] = ['PENDING_PAYMENT'];
+
+// Cada cuánto se revisa si las prendas siguen disponibles mientras el cliente
+// está en esta página: se apartan recién al confirmar el pago (spec 014).
+const AVAILABILITY_POLL_MS = 30_000;
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
   PENDING_PAYMENT: 'Pendiente de pago',
@@ -73,7 +77,22 @@ function Payment() {
     };
   }, [id, reloadKey]);
 
+  // Revisa la disponibilidad en segundo plano (sin pantalla de carga).
+  const pending = status === 'ready' && order?.status === 'PENDING_PAYMENT' && !submitted;
+  useEffect(() => {
+    if (!pending) return;
+    const timer = setInterval(() => {
+      apiJson<Order>(`/pedidos/${id}`)
+        .then(setOrder)
+        .catch(() => {
+          // Error de red puntual: se reintenta en el próximo ciclo.
+        });
+    }, AVAILABILITY_POLL_MS);
+    return () => clearInterval(timer);
+  }, [pending, id]);
+
   const shortId = id.slice(0, 8).toUpperCase();
+  const soldOut = order ? unavailableItems(order) : [];
 
   const handleDeunaPaid = useCallback(() => router.push(`/pedidos/${id}`), [router, id]);
   const handleDeunaFallback = useCallback((reason: string) => {
@@ -84,7 +103,7 @@ function Payment() {
   // El cobro dinámico solo aplica a órdenes PENDING_PAYMENT (el backend
   // responde 409 en otro estado, p. ej. WAITING_PROOF tras un rechazo).
   const useDynamicDeuna =
-    method === 'deuna' && deunaDynamic && !staticFallback && order?.status === 'PENDING_PAYMENT';
+    method === 'deuna' && deunaDynamic && !staticFallback && order?.status === 'PENDING_PAYMENT' && soldOut.length === 0;
 
   return (
     <div className="flex-grow flex flex-col">
@@ -136,12 +155,41 @@ function Payment() {
           </div>
         )}
 
-        {status === 'ready' && order && !submitted && PAYABLE.includes(order.status) && (
+        {status === 'ready' && order && !submitted && PAYABLE.includes(order.status) && soldOut.length > 0 && (
+          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-10">
+            <div role="alert" className="border-2 border-amber-300 bg-amber-50 rounded-lg p-6 md:p-8 font-roboto text-sm text-amber-900 space-y-3">
+              <p className="font-oswald text-2xl uppercase text-black flex items-center gap-3">
+                <AlertCircle size={24} aria-hidden="true" className="text-amber-600 flex-shrink-0" />
+                {soldOut.length === 1 ? 'Esta prenda ya se vendió' : 'Estas prendas ya se vendieron'}
+              </p>
+              <p>{soldOut.map((item) => item.product?.name).join(', ')}</p>
+              <p>
+                <strong>No hagas el pago.</strong> Otra persona pagó antes; las prendas se apartan cuando se confirma el pago.
+                Este pedido se cancela solo en 24 horas.
+              </p>
+            </div>
+            {/* Si ya pagó, registrar el comprobante deja el reembolso en marcha:
+                al aprobarlo, el pedido pasa a "sin stock" con reembolso pendiente. */}
+            <ProofForm
+              orderId={id}
+              shortId={shortId}
+              amount={Number(order.total_amount)}
+              method={method}
+              soldOut
+              onSuccess={() => setSubmitted(true)}
+            />
+          </motion.div>
+        )}
+
+        {status === 'ready' && order && !submitted && PAYABLE.includes(order.status) && soldOut.length === 0 && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-10">
             <header>
               <p className="font-roboto text-[10px] uppercase tracking-[0.2em] text-neutral-500 mb-2">Orden #{shortId}</p>
               <h1 className="font-oswald text-4xl uppercase text-black">Pagar orden</h1>
               <p className="font-oswald text-2xl text-brand mt-2">Total: ${Number(order.total_amount).toFixed(2)}</p>
+              <p className="font-roboto text-sm text-neutral-600 mt-3">
+                La prenda se aparta cuando confirmamos tu pago. Si otra persona paga antes, te devolvemos el dinero.
+              </p>
             </header>
 
             <MethodSelector method={method} onChange={setMethod} />
@@ -341,12 +389,15 @@ function ProofForm({
   shortId,
   amount,
   method,
+  soldOut = false,
   onSuccess,
 }: {
   orderId: string;
   shortId: string;
   amount: number;
   method: Method;
+  /** La prenda se vendió: el formulario solo sirve para pedir el reembolso. */
+  soldOut?: boolean;
   onSuccess: () => void;
 }) {
   const router = useRouter();
@@ -385,22 +436,22 @@ function ProofForm({
   };
 
   const methodName = method === 'deuna' ? 'Deuna' : 'Transferencia Banco Pichincha';
-  const waText = encodeURIComponent(
-    `Hola Buuh! 👋 Acabo de realizar el pago de mi orden #${shortId} por $${amount.toFixed(
-      2
-    )} mediante ${methodName}.${
-      transactionCode.trim() ? ` Código/Ref de comprobante: ${transactionCode.trim()}.` : ''
-    } Adjunto la imagen de mi comprobante.`
+  const reference = transactionCode.trim() ? ` Código/Ref de comprobante: ${transactionCode.trim()}.` : '';
+  const waUrl = whatsappUrl(
+    soldOut
+      ? `Hola Buuh! Pagué mi orden #${shortId} por $${amount.toFixed(2)} pero la prenda aparece vendida.${reference} Adjunto mi comprobante para el reembolso.`
+      : `Hola Buuh! 👋 Acabo de realizar el pago de mi orden #${shortId} por $${amount.toFixed(2)} mediante ${methodName}.${reference} Adjunto la imagen de mi comprobante.`
   );
-  const waUrl = `https://wa.me/593993447232?text=${waText}`;
 
   return (
     <section aria-labelledby="comprobante-seccion" className="border-t border-neutral-200 pt-10">
       <h2 id="comprobante-seccion" className="font-oswald text-2xl uppercase mb-2 text-black">
-        Confirmar y Registrar Pago
+        {soldOut ? '¿Ya pagaste?' : 'Confirmar y Registrar Pago'}
       </h2>
       <p className="font-roboto text-sm text-neutral-600 mb-8">
-        Envíanos la foto del comprobante a WhatsApp y registra tu número de comprobante aquí para procesar tu orden.
+        {soldOut
+          ? 'Envíanos el comprobante por WhatsApp y registra su número: cuando confirmemos que llegó, te devolvemos el dinero.'
+          : 'Envíanos la foto del comprobante a WhatsApp y registra tu número de comprobante aquí para procesar tu orden.'}
       </p>
 
       {/* PASO 1: ENVIAR POR WHATSAPP */}
@@ -468,7 +519,7 @@ function ProofForm({
         </button>
 
         <p className="text-center font-roboto text-xs text-neutral-500">
-          Al registrar tu comprobante, tu orden pasará a estado de verificación. Te notificaremos cuando esté confirmada.
+          Al registrar tu comprobante, tu orden pasará a estado de verificación. La prenda se aparta cuando confirmemos el pago.
         </p>
       </form>
     </section>

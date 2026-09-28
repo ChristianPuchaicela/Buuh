@@ -20,6 +20,7 @@ describe('HandlePaymentWebhookUseCase', () => {
   let queryRunner: any;
   let dataSource: any;
   let useCase: HandlePaymentWebhookUseCase;
+  let transitions: { confirmPayment: jest.Mock };
 
   const pendingPayment = (overrides: Partial<Record<string, unknown>> = {}) => ({
     id: 'pay-1',
@@ -50,11 +51,12 @@ describe('HandlePaymentWebhookUseCase', () => {
       manager,
     };
     dataSource = { createQueryRunner: jest.fn().mockReturnValue(queryRunner), manager };
-    useCase = new HandlePaymentWebhookUseCase(dataSource, gateway);
+    transitions = { confirmPayment: jest.fn().mockResolvedValue('PAID') };
+    useCase = new HandlePaymentWebhookUseCase(dataSource, transitions as any, gateway);
   });
 
   it('returns 503 when no payment provider is configured', async () => {
-    const disabled = new HandlePaymentWebhookUseCase(dataSource, null);
+    const disabled = new HandlePaymentWebhookUseCase(dataSource, transitions as any, null);
     const { raw, headers } = signed({});
     await expect(disabled.handle(raw, headers)).rejects.toThrow(ServiceUnavailableException);
   });
@@ -73,19 +75,21 @@ describe('HandlePaymentWebhookUseCase', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('confirms: payment APPROVED with paid_at and order PAID', async () => {
+  it('confirms: payment APPROVED with paid_at and the order is confirmed (stock reserved) from PENDING or VERIFYING', async () => {
     manager.findOne.mockResolvedValueOnce(pendingPayment());
     const { raw, headers } = signed({ paid_at: '2026-09-27T20:00:00Z' });
 
     await expect(useCase.handle(raw, headers)).resolves.toEqual({ result: PaymentEventType.CONFIRMED });
 
-    const [paymentCall, orderCall] = manager.update.mock.calls;
+    const [paymentCall] = manager.update.mock.calls;
     expect(paymentCall[0]).toBe(Payment);
     expect(paymentCall[2]).toMatchObject({ status: PaymentStatus.APPROVED });
     expect(paymentCall[2].paid_at).toEqual(new Date('2026-09-27T20:00:00Z'));
-    expect(orderCall[0]).toBe(Order);
-    expect(orderCall[1].id).toBe('order-1');
-    expect(orderCall[2]).toEqual({ status: OrderStatus.PAID });
+    expect(manager.update).toHaveBeenCalledTimes(1);
+    expect(transitions.confirmPayment).toHaveBeenCalledWith(manager, 'order-1', [
+      OrderStatus.PENDING_PAYMENT,
+      OrderStatus.VERIFYING_PAYMENT,
+    ]);
     expect(recordedTypes()).toEqual([PaymentEventType.CONFIRMED]);
     expect(queryRunner.commitTransaction).toHaveBeenCalled();
   });
@@ -104,7 +108,18 @@ describe('HandlePaymentWebhookUseCase', () => {
     const { raw, headers } = signed({});
 
     await expect(useCase.handle(raw, headers)).resolves.toEqual({ result: PaymentEventType.DUPLICATE });
-    expect(manager.update).toHaveBeenCalledTimes(1); // no llega a tocar la orden
+    expect(manager.update).toHaveBeenCalledTimes(1);
+    expect(transitions.confirmPayment).not.toHaveBeenCalled(); // no llega a tocar la orden
+  });
+
+  it('money received but the piece is sold out: payment REFUND_PENDING and PAID_WITHOUT_STOCK', async () => {
+    manager.findOne.mockResolvedValueOnce(pendingPayment());
+    transitions.confirmPayment.mockResolvedValue('OUT_OF_STOCK');
+
+    await expect(useCase.handle(signed({}).raw, signed({}).headers)).resolves.toEqual({
+      result: PaymentEventType.PAID_WITHOUT_STOCK,
+    });
+    expect(manager.update).toHaveBeenLastCalledWith(Payment, { id: 'pay-1' }, { status: PaymentStatus.REFUND_PENDING });
   });
 
   it('does not mark the order paid when the amount differs', async () => {
@@ -131,28 +146,28 @@ describe('HandlePaymentWebhookUseCase', () => {
     expect(manager.update).not.toHaveBeenCalled();
   });
 
-  it('flags money received on a cancelled order without changing the order', async () => {
+  it('flags money received on a cancelled order and leaves the payment for refund', async () => {
     manager.findOne
       .mockResolvedValueOnce(pendingPayment())
       .mockResolvedValueOnce({ id: 'order-1', status: OrderStatus.CANCELLED });
-    manager.update
-      .mockResolvedValueOnce({ affected: 1 }) // pago aprobado
-      .mockResolvedValueOnce({ affected: 0 }); // la orden no estaba pendiente
+    transitions.confirmPayment.mockResolvedValue('STATE_CHANGED');
 
     await expect(useCase.handle(signed({}).raw, signed({}).headers)).resolves.toEqual({
       result: PaymentEventType.PAID_ON_CANCELLED_ORDER,
     });
+    expect(manager.update).toHaveBeenLastCalledWith(Payment, { id: 'pay-1' }, { status: PaymentStatus.REFUND_PENDING });
   });
 
-  it('flags a payment on an order that was already paid by another method', async () => {
+  it('flags a payment on an order already paid by another method (double payment → refund)', async () => {
     manager.findOne
       .mockResolvedValueOnce(pendingPayment())
       .mockResolvedValueOnce({ id: 'order-1', status: OrderStatus.PAID });
-    manager.update.mockResolvedValueOnce({ affected: 1 }).mockResolvedValueOnce({ affected: 0 });
+    transitions.confirmPayment.mockResolvedValue('STATE_CHANGED');
 
     await expect(useCase.handle(signed({}).raw, signed({}).headers)).resolves.toEqual({
       result: PaymentEventType.ORDER_ALREADY_PAID,
     });
+    expect(manager.update).toHaveBeenLastCalledWith(Payment, { id: 'pay-1' }, { status: PaymentStatus.REFUND_PENDING });
   });
 
   it('marks the payment FAILED when the provider reports a failed payment', async () => {

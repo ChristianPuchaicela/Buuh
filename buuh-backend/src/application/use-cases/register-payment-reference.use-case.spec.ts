@@ -1,5 +1,5 @@
 import { RegisterPaymentReferenceUseCase } from './register-payment-reference.use-case';
-import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { OrderStatus, PaymentMethod, PaymentStatus } from '../../domain/enums/app-enums';
 
 function buildQueryRunnerMock() {
@@ -21,12 +21,14 @@ describe('RegisterPaymentReferenceUseCase', () => {
   let useCase: RegisterPaymentReferenceUseCase;
   let dataSource: any;
   let queryRunner: ReturnType<typeof buildQueryRunnerMock>;
+  let transitions: { transition: jest.Mock };
 
   beforeEach(() => {
     jest.clearAllMocks();
     queryRunner = buildQueryRunnerMock();
     dataSource = { createQueryRunner: jest.fn().mockReturnValue(queryRunner) };
-    useCase = new RegisterPaymentReferenceUseCase(dataSource);
+    transitions = { transition: jest.fn().mockResolvedValue(true) };
+    useCase = new RegisterPaymentReferenceUseCase(dataSource, transitions as any);
   });
 
   it('rejects an empty or whitespace-only reference without touching the database', async () => {
@@ -52,13 +54,17 @@ describe('RegisterPaymentReferenceUseCase', () => {
     expect(queryRunner.rollbackTransaction).toHaveBeenCalled();
   });
 
-  it('rejects when the order is not awaiting payment', async () => {
-    queryRunner.manager.findOne.mockResolvedValue({ id: 'order-1', status: OrderStatus.PAID, user: { id: 'user-1' } });
-    await expect(useCase.execute('order-1', 'user-1', 'TX-1')).rejects.toThrow(BadRequestException);
+  it('rejects with 409 when the order is no longer PENDING_PAYMENT (paid, verifying, expired...)', async () => {
+    queryRunner.manager.findOne.mockResolvedValue({ id: 'order-1', status: OrderStatus.CANCELLED, user: { id: 'user-1' } });
+    transitions.transition.mockResolvedValue(false);
+
+    await expect(useCase.execute('order-1', 'user-1', 'TX-1')).rejects.toThrow('venció');
+    await expect(useCase.execute('order-1', 'user-1', 'TX-1')).rejects.toThrow(ConflictException);
+    expect(queryRunner.manager.save).not.toHaveBeenCalled();
   });
 
-  it('registers a pending manual payment with the trimmed reference and moves the order to VERIFYING_PAYMENT', async () => {
-    const order = { id: 'order-1', status: OrderStatus.WAITING_PROOF, user: { id: 'user-1' }, total_amount: 50 };
+  it('registers a pending manual payment with the trimmed reference and moves the order to VERIFYING_PAYMENT (no stock change)', async () => {
+    const order = { id: 'order-1', status: OrderStatus.PENDING_PAYMENT, user: { id: 'user-1' }, total_amount: 50 };
     queryRunner.manager.findOne.mockResolvedValue(order);
 
     const result = await useCase.execute('order-1', 'user-1', '  TX-12345  ');
@@ -70,7 +76,13 @@ describe('RegisterPaymentReferenceUseCase', () => {
       amount: 50,
       external_reference: 'TX-12345',
     });
-    expect(order.status).toBe(OrderStatus.VERIFYING_PAYMENT);
+    // Solo desde PENDING_PAYMENT y sin apartar stock (transition, no confirmPayment).
+    expect(transitions.transition).toHaveBeenCalledWith(
+      queryRunner.manager,
+      'order-1',
+      [OrderStatus.PENDING_PAYMENT],
+      OrderStatus.VERIFYING_PAYMENT,
+    );
     expect(queryRunner.commitTransaction).toHaveBeenCalled();
     expect(result.reference).toBe('TX-12345');
   });

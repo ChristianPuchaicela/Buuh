@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ChevronRight, Clock, CheckCircle, ShoppingBag } from 'lucide-react';
+import { ChevronRight, Clock, CheckCircle, ShoppingBag, XCircle } from 'lucide-react';
 import RequireAuth from '@/components/RequireAuth';
 import ErrorState from '@/components/ErrorState';
 import { apiJson } from '@/lib/api';
-import type { Order, OrderStatus } from '@/types/order';
+import { CANCELLATION_LABELS, refundPayment, type Order, type OrderStatus } from '@/types/order';
 
 import { imageSrc } from '@/lib/image-src';
 const STATUS_COLOR: Partial<Record<OrderStatus, string>> = {
@@ -16,6 +16,8 @@ const STATUS_COLOR: Partial<Record<OrderStatus, string>> = {
   PAID: 'bg-blue-50 border-blue-200',
   PENDING_PAYMENT: 'bg-yellow-50 border-yellow-200',
   WAITING_PROOF: 'bg-yellow-50 border-yellow-200',
+  VERIFYING_PAYMENT: 'bg-purple-50 border-purple-200',
+  CANCELLED: 'bg-red-50 border-red-200',
 };
 
 const STATUS_LABEL: Record<OrderStatus, string> = {
@@ -98,7 +100,9 @@ function MyOrders() {
               <ul className="space-y-4">
                 {orders.map((order, idx) => {
                   const shortId = order.id.slice(0, 8).toUpperCase();
-                  const pending = order.status === 'PENDING_PAYMENT' || order.status === 'WAITING_PROOF';
+                  const pending = ['PENDING_PAYMENT', 'WAITING_PROOF', 'VERIFYING_PAYMENT'].includes(order.status);
+                  const cancelled = order.status === 'CANCELLED';
+                  const refund = refundPayment(order);
                   return (
                     <motion.li
                       key={order.id}
@@ -129,7 +133,9 @@ function MyOrders() {
 
                           <div className="text-right">
                             <div className="flex items-center gap-2 justify-end mb-2">
-                              {pending ? (
+                              {cancelled ? (
+                                <XCircle size={16} className="text-red-700" aria-hidden="true" />
+                              ) : pending ? (
                                 <Clock size={16} className="text-yellow-700" aria-hidden="true" />
                               ) : (
                                 <CheckCircle size={16} className="text-green-700" aria-hidden="true" />
@@ -169,6 +175,13 @@ function MyOrders() {
                         {/* INFO FOOTER */}
                         <div className="flex items-center justify-between pt-4 border-t border-neutral-300/50">
                           <div className="flex flex-col gap-2">
+                            {cancelled && order.cancellation_reason && (
+                              <p className="font-roboto text-xs text-red-800">
+                                {CANCELLATION_LABELS[order.cancellation_reason]}
+                                {refund?.status === 'REFUND_PENDING' && ' · Reembolso pendiente'}
+                                {refund?.status === 'REFUNDED' && ' · Reembolsado'}
+                              </p>
+                            )}
                             {order.tracking_number && (
                               <div>
                                 <p className="font-roboto text-[10px] uppercase tracking-widest text-neutral-600 mb-1">Rastreo</p>

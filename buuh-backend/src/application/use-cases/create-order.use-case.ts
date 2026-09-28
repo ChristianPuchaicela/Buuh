@@ -1,5 +1,5 @@
-import { Injectable, BadRequestException, NotFoundException, Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm'; // Para transacciones
+import { Injectable, BadRequestException, ConflictException, NotFoundException, Logger } from '@nestjs/common';
+import { DataSource, In } from 'typeorm'; // Para transacciones
 import { IOrderRepository } from '../../domain/repositories/order.repository.interface';
 import { CreateOrderDto } from '../dtos/create-order.dto';
 import { Product } from '../../infrastructure/database/entities/product.entity';
@@ -7,7 +7,14 @@ import { Order } from '../../infrastructure/database/entities/order.entity';
 import { OrderItem } from '../../infrastructure/database/entities/order-item.entity';
 import { OrderStatus } from '../../domain/enums/app-enums';
 import { ShippingService } from '../../infrastructure/services/shipping.service';
+import { OPEN_ORDER_STATUSES } from '../../domain/order-state-machine';
 
+/**
+ * Crea un pedido PENDING_PAYMENT (spec 014):
+ * - valida el stock en este momento, pero NO lo descuenta: la prenda se aparta
+ *   recién cuando se confirma el pago (OrderTransitionService.confirmPayment);
+ * - máximo 1 pedido abierto (sin pagar o en verificación) por cliente.
+ */
 @Injectable()
 export class CreateOrderUseCase {
   private readonly logger = new Logger(CreateOrderUseCase.name);
@@ -35,12 +42,30 @@ export class CreateOrderUseCase {
     await queryRunner.startTransaction();
 
     try {
+        // Bloquea la fila del cliente: dos pedidos simultáneos del mismo
+        // cliente se ejecutan uno tras otro y el segundo ve el primero.
+        await queryRunner.manager.query('SELECT 1 FROM "users" WHERE "id" = $1 FOR UPDATE', [userId]);
+
+        const openOrder = await queryRunner.manager.findOne(Order, {
+            where: { user: { id: userId }, status: In([...OPEN_ORDER_STATUSES]) },
+            select: ['id', 'status'],
+        });
+        if (openOrder) {
+            throw new ConflictException({
+                statusCode: 409,
+                code: 'OPEN_ORDER_EXISTS',
+                message: 'Ya tienes un pedido pendiente',
+                orderId: openOrder.id,
+            });
+        }
+
         let subtotal = 0;
         const orderItems: OrderItem[] = [];
+        // Cantidad pedida por producto (el mismo producto puede venir repetido).
+        const requested = new Map<string, number>();
 
         // 2. Procesar cada producto (Verificar Stock y Calcular Precio)
         for (const itemDto of dto.items) {
-            // Buscamos el producto DENTRO de la transacción para bloquearlo si fuera necesario
             const product = await queryRunner.manager.findOne(Product, { 
                 where: { id: itemDto.productId } 
             });
@@ -49,23 +74,20 @@ export class CreateOrderUseCase {
                 throw new NotFoundException(`Producto ${itemDto.productId} no encontrado`);
             }
 
-            // 🔒 VALIDAR STOCK - LÍNEA CRÍTICA
             if (product.stock <= 0) {
                 throw new BadRequestException(`${product.name} está agotado`);
             }
 
-            if (product.stock < itemDto.quantity) {
+            const total = (requested.get(product.id) ?? 0) + itemDto.quantity;
+            requested.set(product.id, total);
+            if (product.stock < total) {
                 throw new BadRequestException(
                     `Stock insuficiente para ${product.name}. ` +
-                    `Disponible: ${product.stock}, Solicitado: ${itemDto.quantity}`
+                    `Disponible: ${product.stock}, Solicitado: ${total}`
                 );
             }
 
-            // RESTAR STOCK (Reserva cuando se crea la orden)
-            product.stock -= itemDto.quantity;
-            await queryRunner.manager.save(product);
-
-            // Crear Item
+            // Sin descontar stock: se aparta al confirmar el pago (spec 014).
             const orderItem = new OrderItem();
             orderItem.product = product;
             orderItem.quantity = itemDto.quantity;

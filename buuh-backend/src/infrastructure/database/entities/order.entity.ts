@@ -1,9 +1,12 @@
-import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, CreateDateColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, ManyToOne, OneToMany, CreateDateColumn, Index } from 'typeorm';
 import { User } from './user.entity';
-import { OrderStatus } from '../../../domain/enums/app-enums';
+import { CancellationReason, OrderStatus } from '../../../domain/enums/app-enums';
 import { OrderItem } from './order-item.entity';
 import { Payment } from './payment.entity';
 
+// Pedido abierto por cliente (límite de 1) y vencimiento de sin pagar (spec 014).
+@Index('IDX_orders_open_by_user', ['user'], { where: `"status" IN ('PENDING_PAYMENT', 'VERIFYING_PAYMENT')` })
+@Index('IDX_orders_pending_created', ['created_at'], { where: `"status" = 'PENDING_PAYMENT'` })
 @Entity('orders')
 export class Order {
   @PrimaryGeneratedColumn('uuid')
@@ -32,6 +35,21 @@ export class Order {
 
   @Column({ nullable: true })
   tracking_number: string;
+
+  // true mientras el stock de sus prendas está descontado (PAID, SHIPPED,
+  // COMPLETED). Evita descontar o devolver dos veces (spec 014).
+  @Column({ type: 'boolean', default: false })
+  stock_reserved: boolean;
+
+  @Column({ type: 'enum', enum: CancellationReason, nullable: true })
+  cancellation_reason: CancellationReason | null;
+
+  // Motivo que escribe el admin; lo ve el cliente.
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  cancellation_note: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  cancelled_at: Date | null;
 
   @OneToMany(() => OrderItem, (item) => item.order, { cascade: true })
   items: OrderItem[];

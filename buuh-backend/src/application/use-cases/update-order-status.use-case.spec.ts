@@ -1,12 +1,9 @@
 import { UpdateOrderStatusUseCase } from './update-order-status.use-case';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { OrderStatus } from '../../domain/enums/app-enums';
 
 function buildQueryRunnerMock() {
-  const manager = {
-    findOne: jest.fn(),
-    save: jest.fn((...args: any[]) => Promise.resolve(args.length > 1 ? args[1] : args[0])),
-  };
+  const manager = { findOne: jest.fn() };
   return {
     connect: jest.fn(),
     startTransaction: jest.fn(),
@@ -21,70 +18,59 @@ describe('UpdateOrderStatusUseCase', () => {
   let useCase: UpdateOrderStatusUseCase;
   let dataSource: any;
   let queryRunner: ReturnType<typeof buildQueryRunnerMock>;
+  let transitions: { transition: jest.Mock };
 
   beforeEach(() => {
-    jest.clearAllMocks();
     queryRunner = buildQueryRunnerMock();
     dataSource = { createQueryRunner: jest.fn().mockReturnValue(queryRunner) };
-    useCase = new UpdateOrderStatusUseCase(dataSource);
+    transitions = { transition: jest.fn().mockResolvedValue(true) };
+    useCase = new UpdateOrderStatusUseCase(dataSource, transitions as any);
+  });
+
+  it.each([OrderStatus.PAID, OrderStatus.CANCELLED, OrderStatus.PENDING_PAYMENT, OrderStatus.VERIFYING_PAYMENT, OrderStatus.WAITING_PROOF])(
+    'refuses %s: paying, rejecting and cancelling have their own endpoints (400)',
+    async (status) => {
+      await expect(useCase.execute('order-1', status)).rejects.toThrow(BadRequestException);
+      expect(dataSource.createQueryRunner).not.toHaveBeenCalled();
+    },
+  );
+
+  it('requires a tracking number to ship', async () => {
+    await expect(useCase.execute('order-1', OrderStatus.SHIPPED, '  ')).rejects.toThrow(BadRequestException);
   });
 
   it('throws when the order does not exist', async () => {
-    queryRunner.manager.findOne.mockResolvedValueOnce(null);
+    queryRunner.manager.findOne.mockResolvedValue(null);
 
-    await expect(useCase.execute('order-1', OrderStatus.CANCELLED)).rejects.toThrow(
-      NotFoundException,
-    );
+    await expect(useCase.execute('order-1', OrderStatus.SHIPPED, 'TRACK-1')).rejects.toThrow(NotFoundException);
+    expect(queryRunner.rollbackTransaction).toHaveBeenCalled();
   });
 
-  it('rejects a status transition that is not in the allowed state machine', async () => {
-    queryRunner.manager.findOne.mockResolvedValueOnce({
-      id: 'order-1',
-      status: OrderStatus.PAID,
-      items: [],
+  it('ships a PAID order with its tracking number through the state machine', async () => {
+    queryRunner.manager.findOne.mockResolvedValue({ id: 'order-1', status: OrderStatus.PAID });
+
+    const result = await useCase.execute('order-1', OrderStatus.SHIPPED, ' TRACK-123 ');
+
+    expect(transitions.transition).toHaveBeenCalledWith(queryRunner.manager, 'order-1', [OrderStatus.PAID], OrderStatus.SHIPPED, {
+      tracking_number: 'TRACK-123',
     });
-
-    // PAID solo puede pasar a SHIPPED, nunca directo a CANCELLED
-    await expect(useCase.execute('order-1', OrderStatus.CANCELLED)).rejects.toThrow(
-      BadRequestException,
-    );
-  });
-
-  it('restores stock for every item when an order is cancelled', async () => {
-    const order = {
-      id: 'order-1',
-      status: OrderStatus.WAITING_PROOF,
-      items: [
-        { product: { id: 'prod-1' }, quantity: 3 },
-        { product: { id: 'prod-2' }, quantity: 1 },
-      ],
-    };
-    const productA = { id: 'prod-1', name: 'Camiseta', stock: 2 };
-    const productB = { id: 'prod-2', name: 'Pantalón', stock: 0 };
-
-    queryRunner.manager.findOne
-      .mockResolvedValueOnce(order)
-      .mockResolvedValueOnce(productA)
-      .mockResolvedValueOnce(productB);
-
-    const result = await useCase.execute('order-1', OrderStatus.CANCELLED);
-
-    expect(productA.stock).toBe(5);
-    expect(productB.stock).toBe(1);
-    expect(order.status).toBe(OrderStatus.CANCELLED);
-    expect(result.message).toContain('Stock restaurado');
+    expect(result).toMatchObject({ previous_status: OrderStatus.PAID, new_status: OrderStatus.SHIPPED, tracking_number: 'TRACK-123' });
     expect(queryRunner.commitTransaction).toHaveBeenCalled();
   });
 
-  it('sets the tracking number on a valid transition without touching stock', async () => {
-    const order = { id: 'order-1', status: OrderStatus.PAID, items: [] };
-    queryRunner.manager.findOne.mockResolvedValueOnce(order);
+  it('completes a SHIPPED order', async () => {
+    queryRunner.manager.findOne.mockResolvedValue({ id: 'order-1', status: OrderStatus.SHIPPED });
 
-    const result = await useCase.execute('order-1', OrderStatus.SHIPPED, 'TRACK-123');
+    await useCase.execute('order-1', OrderStatus.COMPLETED);
 
-    expect(order.status).toBe(OrderStatus.SHIPPED);
-    expect((order as any).tracking_number).toBe('TRACK-123');
-    expect(result.new_status).toBe(OrderStatus.SHIPPED);
-    expect(result.previous_status).toBe(OrderStatus.PAID);
+    expect(transitions.transition).toHaveBeenCalledWith(queryRunner.manager, 'order-1', [OrderStatus.SHIPPED], OrderStatus.COMPLETED, {});
+  });
+
+  it('shipping an order that is not PAID → 409 (e.g. still verifying its payment)', async () => {
+    queryRunner.manager.findOne.mockResolvedValue({ id: 'order-1', status: OrderStatus.VERIFYING_PAYMENT });
+    transitions.transition.mockResolvedValue(false);
+
+    await expect(useCase.execute('order-1', OrderStatus.SHIPPED, 'TRACK-1')).rejects.toThrow(ConflictException);
+    expect(queryRunner.rollbackTransaction).toHaveBeenCalled();
   });
 });

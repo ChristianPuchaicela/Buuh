@@ -1,78 +1,87 @@
-import { Injectable, NotFoundException, Logger } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Payment } from '../../infrastructure/database/entities/payment.entity';
-import { Order } from '../../infrastructure/database/entities/order.entity';
-import { OrderStatus, PaymentStatus } from '../../domain/enums/app-enums';
-import { PaymentEvidence } from '../../infrastructure/database/entities/payment-evidence.entity';
-import { Product } from '../../infrastructure/database/entities/product.entity';
+import { CancellationReason, OrderStatus, PaymentStatus } from '../../domain/enums/app-enums';
+import { OrderTransitionService } from '../services/order-transition.service';
 
+export type VerifyPaymentOutcome = 'PAID' | 'OUT_OF_STOCK' | 'REJECTED';
+
+/**
+ * El admin revisa un pago manual (QR estático o transferencia) de un pedido en
+ * VERIFYING_PAYMENT (spec 014):
+ * - aprobar: se aparta la prenda y el pedido pasa a PAID; si ya no hay stock,
+ *   el pedido se cancela (OUT_OF_STOCK) y el pago queda para reembolso;
+ * - rechazar (motivo obligatorio, lo ve el cliente): el pedido se cancela.
+ *   No toca el stock, porque nunca se apartó.
+ */
 @Injectable()
 export class AdminVerifyPaymentUseCase {
   private readonly logger = new Logger(AdminVerifyPaymentUseCase.name);
 
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    private readonly transitions: OrderTransitionService,
+  ) {}
 
-  async execute(paymentId: string, isApproved: boolean, adminNote?: string) {
+  async execute(paymentId: string, isApproved: boolean, adminNote?: string | null) {
+    const note = adminNote?.trim() || null;
+    if (!isApproved && !note) {
+      throw new BadRequestException('Escribe el motivo del rechazo; el cliente lo verá');
+    }
+
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
+    const manager = queryRunner.manager;
 
     try {
-      // 1. Buscar el Pago y la Orden relacionada con sus items
-      const payment = await queryRunner.manager.findOne(Payment, {
-        where: { id: paymentId },
-        relations: ['order', 'order.items', 'order.items.product', 'evidence'],
-      });
-
+      const payment = await manager.findOne(Payment, { where: { id: paymentId }, relations: ['order'] });
       if (!payment) throw new NotFoundException('Pago no encontrado');
 
-      const order = payment.order;
-      const evidence = payment.evidence;
+      // Reclama el pago: solo uno de dos clics (o dos admins) llega a revisarlo.
+      const newPaymentStatus = isApproved ? PaymentStatus.APPROVED : PaymentStatus.FAILED;
+      const claimed = await manager.update(
+        Payment,
+        { id: paymentId, status: PaymentStatus.PENDING },
+        { status: newPaymentStatus, admin_note: note, ...(isApproved ? { paid_at: new Date() } : {}) },
+      );
+      if (!claimed.affected) throw new ConflictException('Este pago ya fue revisado');
 
-      // 2. Lógica de Aprobación
-      // Estado del pago coherente con el de los pagos Deuna (spec 009, ajuste 8).
-      payment.status = isApproved ? PaymentStatus.APPROVED : PaymentStatus.FAILED;
-      if (isApproved) payment.paid_at = new Date();
-      await queryRunner.manager.save(Payment, payment);
+      const orderId = payment.order.id;
+      let outcome: VerifyPaymentOutcome;
 
       if (isApproved) {
-        order.status = OrderStatus.PAID;
-        // El stock ya fue restado en create-order, ahora está confirmado (permanente)
-        this.logger.log(`Pago aprobado para orden ${order.id} - Stock retirado permanentemente`);
-      } else {
-        // ❌ Si se rechaza, RESTAURAR el stock
-        order.status = OrderStatus.WAITING_PROOF;
-        
-        if (order.items && order.items.length > 0) {
-          for (const item of order.items) {
-            const product = await queryRunner.manager.findOne(Product, {
-              where: { id: item.product.id }
-            });
-            
-            if (product) {
-              // Restaurar el stock
-              product.stock += item.quantity;
-              await queryRunner.manager.save(product);
-              this.logger.log(`Stock restaurado para ${product.name}: +${item.quantity}`);
-            }
-          }
+        const result = await this.transitions.confirmPayment(manager, orderId, [OrderStatus.VERIFYING_PAYMENT]);
+        if (result === 'STATE_CHANGED') throw new ConflictException('El pedido ya no está en verificación');
+        if (result === 'OUT_OF_STOCK') {
+          // El dinero llegó pero la prenda ya se vendió: hay que devolverlo.
+          await manager.update(Payment, { id: paymentId }, { status: PaymentStatus.REFUND_PENDING });
         }
+        outcome = result;
+      } else {
+        const cancelled = await this.transitions.transition(
+          manager,
+          orderId,
+          [OrderStatus.VERIFYING_PAYMENT],
+          OrderStatus.CANCELLED,
+          { cancellation: { reason: CancellationReason.PAYMENT_REJECTED, note } },
+        );
+        if (!cancelled) throw new ConflictException('El pedido ya no está en verificación');
+        outcome = 'REJECTED';
       }
 
-      // 3. Actualizar la Evidencia
-      if (evidence) {
-        evidence.user_note = adminNote || (isApproved ? 'Aprobado por Admin' : 'Rechazado, imagen ilegible');
-        await queryRunner.manager.save(PaymentEvidence, evidence);
-      }
-
-      await queryRunner.manager.save(Order, order);
       await queryRunner.commitTransaction();
+      this.logger.log(`Pago ${paymentId} del pedido ${orderId}: ${outcome}`);
 
-      return { 
-        message: isApproved ? 'Pago Aprobado - Stock confirmado' : 'Pago Rechazado - Stock restaurado',
-        new_status: order.status 
+      return {
+        outcome,
+        new_status: outcome === 'PAID' ? OrderStatus.PAID : OrderStatus.CANCELLED,
+        message: {
+          PAID: 'Pago aprobado: la prenda quedó apartada',
+          OUT_OF_STOCK: 'La prenda ya no estaba disponible: pedido cancelado y reembolso pendiente',
+          REJECTED: 'Pago rechazado: pedido cancelado',
+        }[outcome],
       };
-
     } catch (error) {
       await queryRunner.rollbackTransaction();
       throw error;

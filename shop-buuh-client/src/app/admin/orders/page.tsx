@@ -1,10 +1,18 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from '@/store/toast.store';
-import { apiFetch, apiJson } from '@/lib/api';
+import { apiJson, errorMessage } from '@/lib/api';
 import ErrorState from '@/components/ErrorState';
-import { autoConfirmedDeunaPayment, type Order, type OrderStatus } from '@/types/order';
+import { autoConfirmedDeunaPayment, CANCELLATION_LABELS, refundPayment, type Order, type OrderStatus } from '@/types/order';
+import {
+  hasWarnings,
+  pendingManualPayment,
+  refundPendingOrders,
+  shortOrderId,
+  verificationWarnings,
+  type VerificationWarnings,
+} from '@/lib/order-warnings';
 import { useDialog } from '@/lib/use-dialog';
 import { motion } from 'framer-motion';
 import { imageSrc } from '@/lib/image-src';
@@ -21,25 +29,28 @@ import {
   CheckCircle,
   AlertTriangle,
   ClipboardList,
+  RotateCcw,
+  XCircle,
 } from 'lucide-react';
 
 // --- COMPONENTE MODAL (Responsive Mejorado) ---
 interface OrderDetailProps {
   order: Order;
+  /** Listado completo: para los avisos de comprobante repetido y prendas en disputa. */
+  allOrders: Order[];
   onClose: () => void;
   onStatusChange: () => void;
 }
 
 const OrderDetailModal: React.FC<OrderDetailProps> = ({
   order,
+  allOrders,
   onClose,
   onStatusChange,
 }) => {
-  const [loading, setLoading] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   // Foco atrapado, Escape para cerrar y foco de vuelta a la tarjeta (spec 012).
   useDialog({ open: true, containerRef: dialogRef, onClose });
-  const [trackingInput, setTrackingInput] = useState('');
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -53,6 +64,8 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
       case 'PENDING_PAYMENT':
       case 'WAITING_PROOF':
         return 'bg-yellow-100 text-yellow-800 border-yellow-300';
+      case 'CANCELLED':
+        return 'bg-red-100 text-red-800 border-red-300';
       default:
         return 'bg-neutral-100 text-neutral-800 border-neutral-300';
     }
@@ -69,40 +82,6 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
       CANCELLED: 'Cancelado',
     };
     return labels[status] || status;
-  };
-
-  const handleUpdateStatus = async (newStatus: string) => {
-    if (newStatus === 'SHIPPED' && !trackingInput.trim()) {
-      toast.error('Por favor ingresa el número de rastreo');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const res = await apiFetch(
-        `/pedidos/${order.id}/estado`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            status: newStatus,
-            tracking_number: trackingInput || undefined,
-          }),
-        }
-      );
-
-      if (res.ok) {
-        toast.success(`Orden actualizada a ${getStatusLabel(newStatus)}`);
-        onStatusChange();
-        onClose();
-      } else {
-        toast.error('Error al actualizar la orden');
-      }
-    } catch {
-      toast.error('Error al procesar');
-    } finally {
-      setLoading(false);
-    }
   };
 
   return (
@@ -296,6 +275,12 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
                       <p className="font-roboto text-xs sm:text-sm mt-1 font-medium text-neutral-700">
                         {item.quantity} x ${Number(item.price_at_moment).toFixed(2)}
                       </p>
+                      {typeof item.product?.stock === 'number' && (
+                        <p className={`font-roboto text-[11px] mt-0.5 ${item.product.stock < item.quantity && !order.stock_reserved ? 'text-red-700 font-bold' : 'text-neutral-500'}`}>
+                          Stock actual: {item.product.stock}
+                          {order.stock_reserved ? ' (ya descontado por este pedido)' : ''}
+                        </p>
+                      )}
                     </div>
                     <div className="text-right flex-shrink-0">
                         <p className="font-oswald text-sm sm:text-base font-bold text-neutral-800">
@@ -326,87 +311,318 @@ const OrderDetailModal: React.FC<OrderDetailProps> = ({
               </div>
             </div>
 
-            {/* ACCIONES - CAMBIAR ESTADO */}
-            {(order.status === 'VERIFYING_PAYMENT' || order.status === 'PAID') && (
-              <div className="border-2 border-orange-300 rounded-lg p-4 sm:p-6 bg-orange-50 sticky bottom-0 sm:static">
-                <h3 className="font-oswald text-lg sm:text-xl uppercase mb-3 text-orange-900">
-                  Acciones Requeridas
-                </h3>
-
-                {order.status === 'VERIFYING_PAYMENT' && (
-                  <div className="space-y-4">
-                    {order.payments && order.payments.length > 0 && (
-                      <div className="bg-white rounded-lg p-3 border border-orange-200 text-xs font-roboto space-y-2">
-                        <p className="font-bold text-orange-950 uppercase font-oswald text-xs tracking-wider">
-                          Comprobante registrado por el cliente
-                        </p>
-                        {order.payments.map((p, idx) => (
-                          <div key={p.id || idx} className="border-t border-orange-100 pt-1.5 space-y-1">
-                            <p className="text-neutral-700">
-                              <span className="font-semibold text-black">Código / Referencia:</span>{' '}
-                              <span className="font-mono bg-orange-100 px-2 py-0.5 rounded text-orange-950 font-bold text-sm">
-                                {p.external_reference || 'Sin código'}
-                              </span>
-                            </p>
-                            {p.evidence?.user_note && (
-                              <p className="text-neutral-600">
-                                <span className="font-semibold text-neutral-800">Estado de evidencia:</span>{' '}
-                                <span className="text-emerald-700 font-medium">{p.evidence.user_note}</span>
-                              </p>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    <p className="font-roboto text-xs sm:text-sm text-orange-800">
-                      Verifica que el número coincida con la transferencia bancaria o mensaje de WhatsApp antes de aprobar.
-                    </p>
-                    <button
-                      onClick={() => handleUpdateStatus('PAID')}
-                      disabled={loading}
-                      className="w-full bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white py-4 sm:py-3 font-oswald uppercase rounded-xl sm:rounded text-sm sm:text-base shadow-lg sm:shadow-none transition"
-                    >
-                      <CheckCircle size={18} className="inline -mt-0.5 mr-2" aria-hidden="true" />Aprobar Pago
-                    </button>
-                  </div>
-                )}
-
-                {order.status === 'PAID' && (
-                  <div className="space-y-4">
-                    {autoConfirmedDeunaPayment(order) && (
-                      <p className="bg-white rounded-lg p-3 border border-emerald-200 text-xs font-roboto text-emerald-900">
-                        <span className="font-bold">Pagado con Deuna · confirmado automáticamente</span>
-                        {' · Ref. '}
-                        <span className="font-mono">{autoConfirmedDeunaPayment(order)?.external_reference}</span>
-                      </p>
-                    )}
-                    <input
-                      type="text"
-                      placeholder="Número de rastreo (ej: EC123456789)"
-                      aria-label="Número de rastreo"
-                      value={trackingInput}
-                      onChange={(e) => setTrackingInput(e.target.value)}
-                      className="w-full border border-orange-300 px-4 py-3 rounded font-roboto text-sm focus:outline-none focus:ring-2 focus:ring-orange-500"
-                    />
-
-                    <button
-                      onClick={() => handleUpdateStatus('SHIPPED')}
-                      disabled={loading || !trackingInput.trim()}
-                      className="w-full bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white py-4 sm:py-3 font-oswald uppercase rounded-xl sm:rounded text-sm sm:text-base shadow-lg sm:shadow-none transition flex items-center justify-center gap-2"
-                    >
-                      <Truck size={18} />
-                      Marcar como Enviado
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
+            {/* ACCIONES según el estado (máquina de estados, spec 014) */}
+            <OrderActions order={order} allOrders={allOrders} onDone={() => { onStatusChange(); onClose(); }} />
           </div>
         </motion.div>
       </motion.div>
     </>
   );
 };
+
+// --- ACCIONES DEL PEDIDO (spec 014) ---
+// Cada botón corresponde a una transición de la máquina de estados del
+// backend. Los errores (p. ej. 409 si otro admin ya lo revisó) se muestran
+// con el mensaje del backend.
+
+function WarningBadge({ tone, children }: { tone: 'red' | 'amber'; children: React.ReactNode }) {
+  const color = tone === 'red' ? 'bg-red-100 text-red-800 border-red-200' : 'bg-amber-100 text-amber-900 border-amber-200';
+  return (
+    <li className={`inline-flex items-center gap-1 border rounded px-2 py-0.5 font-roboto text-[10px] font-bold uppercase tracking-wide ${color}`}>
+      <AlertTriangle size={10} aria-hidden="true" />
+      {children}
+    </li>
+  );
+}
+
+async function send(path: string, method: 'PATCH' | 'POST', body: unknown) {
+  return apiJson<{ outcome?: string; message?: string }>(path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+/** Nota o motivo del admin (máx. 500, como el backend). */
+function NoteField({ label, value, onChange, required = false, help }: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  required?: boolean;
+  help?: string;
+}) {
+  const id = useId();
+  return (
+    <div>
+      <label htmlFor={id} className="block font-roboto text-xs font-bold text-neutral-800 mb-1">
+        {label}{required ? ' *' : ' (opcional)'}
+      </label>
+      {help && <p id={`${id}-ayuda`} className="font-roboto text-[11px] text-neutral-600 mb-1">{help}</p>}
+      <textarea
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        maxLength={500}
+        rows={3}
+        required={required}
+        aria-describedby={help ? `${id}-ayuda` : undefined}
+        className="w-full border border-neutral-300 rounded px-3 py-2 font-roboto text-sm focus:outline-none focus:ring-2 focus:ring-black"
+      />
+    </div>
+  );
+}
+
+function OrderActions({ order, allOrders, onDone }: { order: Order; allOrders: Order[]; onDone: () => void }) {
+  const [loading, setLoading] = useState(false);
+  const [mode, setMode] = useState<'idle' | 'reject' | 'cancel' | 'confirmApprove'>('idle');
+  const [note, setNote] = useState('');
+  const [trackingInput, setTrackingInput] = useState('');
+
+  const payment = pendingManualPayment(order);
+  const refund = refundPayment(order);
+  const warnings = order.status === 'VERIFYING_PAYMENT' ? verificationWarnings(order, allOrders) : null;
+
+  const run = async (action: () => Promise<{ outcome?: string; message?: string }>, success: string) => {
+    setLoading(true);
+    try {
+      const result = await action();
+      if (result?.outcome === 'OUT_OF_STOCK') toast.info(result.message ?? 'La prenda ya no estaba disponible: reembolso pendiente');
+      else toast.success(result?.message ?? success);
+      onDone();
+    } catch (error) {
+      toast.error(errorMessage(error, 'No se pudo actualizar la orden'));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const approve = () =>
+    payment && run(() => send(`/pagos/verificar/${payment.id}`, 'PATCH', { is_approved: true }), 'Pago aprobado');
+  const reject = () =>
+    payment &&
+    run(() => send(`/pagos/verificar/${payment.id}`, 'PATCH', { is_approved: false, admin_note: note.trim() }), 'Pago rechazado');
+  const cancel = () =>
+    run(() => send(`/pedidos/${order.id}/cancelar`, 'POST', note.trim() ? { note: note.trim() } : {}), 'Pedido cancelado');
+  const ship = () =>
+    run(() => send(`/pedidos/${order.id}/estado`, 'PATCH', { status: 'SHIPPED', tracking_number: trackingInput.trim() }), 'Pedido enviado');
+  const complete = () =>
+    run(() => send(`/pedidos/${order.id}/estado`, 'PATCH', { status: 'COMPLETED' }), 'Pedido completado');
+  const markRefunded = () =>
+    refund &&
+    run(() => send(`/pagos/${refund.id}/reembolsado`, 'PATCH', note.trim() ? { note: note.trim() } : {}), 'Reembolso registrado');
+
+  const box = 'border-2 rounded-lg p-4 sm:p-6 space-y-4';
+  const primary = 'w-full disabled:opacity-50 text-white py-4 sm:py-3 font-oswald uppercase rounded-xl sm:rounded text-sm sm:text-base transition flex items-center justify-center gap-2';
+  const secondary = 'w-full border-2 py-3 font-oswald uppercase rounded-xl sm:rounded text-sm transition disabled:opacity-50';
+
+  if (order.status === 'VERIFYING_PAYMENT' && warnings) {
+    return (
+      <div className={`${box} border-orange-300 bg-orange-50`}>
+        <h3 className="font-oswald text-lg sm:text-xl uppercase text-orange-900">Revisar pago</h3>
+
+        {payment ? (
+          <div className="bg-white rounded-lg p-3 border border-orange-200 text-xs font-roboto space-y-1">
+            <p className="text-neutral-700">
+              <span className="font-semibold text-black">Número de comprobante:</span>{' '}
+              <span className="font-mono bg-orange-100 px-2 py-0.5 rounded text-orange-950 font-bold text-sm">
+                {payment.external_reference || 'Sin código'}
+              </span>
+            </p>
+            {payment.created_at && (
+              <p className="text-neutral-600">Registrado el {new Date(payment.created_at).toLocaleString('es-EC')}</p>
+            )}
+          </div>
+        ) : (
+          <p className="font-roboto text-sm text-red-800">Este pedido no tiene un pago pendiente de revisión.</p>
+        )}
+
+        {hasWarnings(warnings) && (
+          <ul className="space-y-2 font-roboto text-xs" aria-label="Avisos">
+            {warnings.unavailable.length > 0 && (
+              <li className="p-3 rounded bg-red-100 text-red-900">
+                <strong>Prenda ya vendida:</strong> {warnings.unavailable.map((i) => i.product?.name).join(', ')}. Si apruebas,
+                el pedido se cancela y el pago queda como reembolso pendiente.
+              </li>
+            )}
+            {warnings.duplicateReferenceOrders.length > 0 && (
+              <li className="p-3 rounded bg-red-100 text-red-900">
+                <strong>Comprobante repetido</strong> en {warnings.duplicateReferenceOrders.map((o) => `#${shortOrderId(o.id)}`).join(', ')}.
+                Revisa que no sea el mismo pago usado dos veces.
+              </li>
+            )}
+            {warnings.competingOrders.map(({ order: other, registeredFirst }) => (
+              <li key={other.id} className="p-3 rounded bg-amber-100 text-amber-900">
+                <strong>#{shortOrderId(other.id)}</strong> también está en verificación con la misma prenda
+                {registeredFirst ? ' y registró su pago antes que este.' : '; este pedido registró su pago primero.'}
+              </li>
+            ))}
+            {warnings.stale && (
+              <li className="p-3 rounded bg-amber-100 text-amber-900">Lleva más de 24 horas esperando la revisión.</li>
+            )}
+          </ul>
+        )}
+
+        <p className="font-roboto text-xs sm:text-sm text-orange-900">
+          Confirma en tu banco o en la app Deuna que el dinero llegó antes de aprobar. El número de comprobante por sí solo no prueba el pago.
+        </p>
+
+        {mode === 'reject' ? (
+          <div className="space-y-3">
+            <NoteField
+              label="Motivo del rechazo"
+              required
+              value={note}
+              onChange={setNote}
+              help="El cliente lo verá en su pedido. Ej.: No recibimos la transferencia."
+            />
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => setMode('idle')} disabled={loading} className={`${secondary} border-neutral-300 hover:bg-neutral-100`}>
+                Volver
+              </button>
+              <button type="button" onClick={reject} disabled={loading || !note.trim()} className={`${primary} bg-red-600 hover:bg-red-700`}>
+                <XCircle size={18} aria-hidden="true" /> Rechazar y cancelar
+              </button>
+            </div>
+          </div>
+        ) : mode === 'confirmApprove' ? (
+          <div className="space-y-3" role="alert">
+            <p className="font-roboto text-sm text-red-900 font-bold">
+              La prenda ya no está disponible. Si el dinero llegó, al aprobar el pedido se cancela y queda un reembolso pendiente.
+            </p>
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => setMode('idle')} disabled={loading} className={`${secondary} border-neutral-300 hover:bg-neutral-100`}>
+                Volver
+              </button>
+              <button type="button" onClick={approve} disabled={loading} className={`${primary} bg-green-700 hover:bg-green-800`}>
+                Aprobar igual
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => (warnings.unavailable.length > 0 ? setMode('confirmApprove') : approve())}
+              disabled={loading || !payment}
+              className={`${primary} bg-green-600 hover:bg-green-700`}
+            >
+              <CheckCircle size={18} aria-hidden="true" /> Aprobar pago
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('reject')}
+              disabled={loading || !payment}
+              className={`${secondary} border-red-300 text-red-700 hover:bg-red-50`}
+            >
+              Rechazar pago
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (order.status === 'PENDING_PAYMENT') {
+    return (
+      <div className={`${box} border-neutral-300 bg-neutral-50`}>
+        <h3 className="font-oswald text-lg uppercase text-black">Sin pagar</h3>
+        <p className="font-roboto text-xs text-neutral-700">
+          El cliente todavía no registró su pago. Si no lo hace, el pedido se cancela solo a las 24 horas. No retiene prendas.
+        </p>
+        {mode === 'cancel' ? (
+          <div className="space-y-3">
+            <NoteField label="Nota para el cliente" value={note} onChange={setNote} />
+            <div className="grid grid-cols-2 gap-3">
+              <button type="button" onClick={() => setMode('idle')} disabled={loading} className={`${secondary} border-neutral-300 hover:bg-neutral-100`}>
+                Volver
+              </button>
+              <button type="button" onClick={cancel} disabled={loading} className={`${primary} bg-red-600 hover:bg-red-700`}>
+                Cancelar pedido
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setMode('cancel')} className={`${secondary} border-red-300 text-red-700 hover:bg-red-50`}>
+            Cancelar pedido
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  if (order.status === 'PAID') {
+    return (
+      <div className={`${box} border-blue-300 bg-blue-50`}>
+        <h3 className="font-oswald text-lg sm:text-xl uppercase text-blue-900">Listo para enviar</h3>
+        {autoConfirmedDeunaPayment(order) && (
+          <p className="bg-white rounded-lg p-3 border border-emerald-200 text-xs font-roboto text-emerald-900">
+            <span className="font-bold">Pagado con Deuna · confirmado automáticamente</span>
+            {' · Ref. '}
+            <span className="font-mono">{autoConfirmedDeunaPayment(order)?.external_reference}</span>
+          </p>
+        )}
+        <input
+          type="text"
+          placeholder="Número de rastreo (ej: EC123456789)"
+          aria-label="Número de rastreo"
+          value={trackingInput}
+          onChange={(e) => setTrackingInput(e.target.value)}
+          className="w-full border border-blue-300 px-4 py-3 rounded font-roboto text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+        />
+        <button type="button" onClick={ship} disabled={loading || !trackingInput.trim()} className={`${primary} bg-blue-600 hover:bg-blue-700`}>
+          <Truck size={18} aria-hidden="true" /> Marcar como enviado
+        </button>
+      </div>
+    );
+  }
+
+  if (order.status === 'SHIPPED') {
+    return (
+      <div className={`${box} border-green-300 bg-green-50`}>
+        <h3 className="font-oswald text-lg uppercase text-green-900">En camino</h3>
+        <button type="button" onClick={complete} disabled={loading} className={`${primary} bg-green-700 hover:bg-green-800`}>
+          <CheckCircle size={18} aria-hidden="true" /> Marcar como entregado
+        </button>
+      </div>
+    );
+  }
+
+  if (order.status === 'CANCELLED') {
+    return (
+      <div className={`${box} border-red-200 bg-red-50`}>
+        <h3 className="font-oswald text-lg uppercase text-red-900">
+          {order.cancellation_reason ? CANCELLATION_LABELS[order.cancellation_reason] : 'Cancelado'}
+        </h3>
+        {order.cancellation_note && <p className="font-roboto text-sm text-red-900">Motivo: {order.cancellation_note}</p>}
+        {order.cancelled_at && (
+          <p className="font-roboto text-xs text-red-800">Cancelado el {new Date(order.cancelled_at).toLocaleString('es-EC')}</p>
+        )}
+
+        {refund?.status === 'REFUND_PENDING' && (
+          <div className="bg-white rounded-lg p-4 border border-red-200 space-y-3">
+            <p className="font-roboto text-sm text-red-900">
+              <strong>Reembolso pendiente de ${Number(refund.amount).toFixed(2)}</strong>
+              {refund.external_reference ? ` · Ref. ${refund.external_reference}` : ''}. Devuelve el dinero al cliente y márcalo aquí.
+            </p>
+            <NoteField label="Nota del reembolso" value={note} onChange={setNote} help="Ej.: Transferido a Banco Guayaquil el 28/09." />
+            <button type="button" onClick={markRefunded} disabled={loading} className={`${primary} bg-red-700 hover:bg-red-800`}>
+              <RotateCcw size={18} aria-hidden="true" /> Marcar reembolsado
+            </button>
+          </div>
+        )}
+        {refund?.status === 'REFUNDED' && (
+          <p className="font-roboto text-sm text-red-900">
+            <strong>Reembolsado</strong>
+            {refund.refunded_at ? ` el ${new Date(refund.refunded_at).toLocaleString('es-EC')}` : ''}
+            {refund.admin_note ? ` · ${refund.admin_note}` : ''}
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return null;
+}
 
 // --- TARJETA DE ORDEN (a nivel de módulo: definida dentro del render se
 // volvía a montar en cada render) ---
@@ -417,6 +633,7 @@ const CARD_STATUS_COLOR: Partial<Record<OrderStatus, string>> = {
   VERIFYING_PAYMENT: 'bg-orange-100 text-orange-700 border-orange-300',
   PENDING_PAYMENT: 'bg-yellow-100 text-yellow-700 border-yellow-300',
   WAITING_PROOF: 'bg-yellow-100 text-yellow-700 border-yellow-300',
+  CANCELLED: 'bg-red-50 text-red-700 border-red-200',
 };
 
 const CARD_STATUS_LABEL: Record<OrderStatus, string> = {
@@ -433,9 +650,12 @@ interface OrderCardProps {
   order: Order;
   borderColor: string;
   onSelect: (order: Order) => void;
+  /** Avisos de un pedido en verificación (spec 014). */
+  warnings?: VerificationWarnings;
 }
 
-function OrderCard({ order, borderColor, onSelect }: OrderCardProps) {
+function OrderCard({ order, borderColor, onSelect, warnings }: OrderCardProps) {
+  const refund = refundPayment(order);
   return (
     <motion.button
       type="button"
@@ -469,6 +689,22 @@ function OrderCard({ order, borderColor, onSelect }: OrderCardProps) {
             <span className="text-neutral-500" aria-hidden="true">|</span>
             <span className="font-bold text-black">${Number(order.total_amount).toFixed(2)}</span>
           </div>
+
+          {warnings && hasWarnings(warnings) && (
+            <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Avisos">
+              {warnings.unavailable.length > 0 && <WarningBadge tone="red">Prenda ya vendida</WarningBadge>}
+              {warnings.duplicateReferenceOrders.length > 0 && <WarningBadge tone="red">Comprobante repetido</WarningBadge>}
+              {warnings.competingOrders.length > 0 && <WarningBadge tone="amber">Otra orden con la misma prenda</WarningBadge>}
+              {warnings.stale && <WarningBadge tone="amber">Más de 24 h esperando</WarningBadge>}
+            </ul>
+          )}
+          {order.status === 'CANCELLED' && order.cancellation_reason && (
+            <p className="mt-2 font-roboto text-[11px] text-red-800">
+              {CANCELLATION_LABELS[order.cancellation_reason]}
+              {refund?.status === 'REFUND_PENDING' && ' · Reembolso pendiente'}
+              {refund?.status === 'REFUNDED' && ' · Reembolsado'}
+            </p>
+          )}
         </div>
 
         {/* ESTADO Y ACCIÓN */}
@@ -537,9 +773,15 @@ export default function AdminOrdersPage() {
     );
   }
 
-  const urgentOrders = orders.filter((o) => o.status === 'VERIFYING_PAYMENT');
+  // Por revisar, en orden de llegada del comprobante: el primero en registrar
+  // su pago es el primero en revisarse (spec 014).
+  const registeredAt = (o: Order) => new Date(pendingManualPayment(o)?.created_at ?? o.created_at).getTime();
+  const urgentOrders = orders.filter((o) => o.status === 'VERIFYING_PAYMENT').sort((a, b) => registeredAt(a) - registeredAt(b));
+  const refundOrders = refundPendingOrders(orders);
   const paidOrders = orders.filter((o) => o.status === 'PAID');
-  const otherOrders = orders.filter((o) => !['VERIFYING_PAYMENT', 'PAID'].includes(o.status));
+  const otherOrders = orders.filter(
+    (o) => !['VERIFYING_PAYMENT', 'PAID'].includes(o.status) && !refundOrders.includes(o),
+  );
 
   return (
     <div className="min-h-screen bg-neutral-50 pb-20">
@@ -566,6 +808,21 @@ export default function AdminOrdersPage() {
           </p>
         )}
 
+        {/* --- REEMBOLSOS PENDIENTES (spec 014) --- */}
+        {refundOrders.length > 0 && (
+          <motion.section initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="mb-8">
+            <h2 className="font-oswald text-lg md:text-2xl uppercase mb-4 text-red-700 flex items-center gap-2">
+              <RotateCcw size={20} aria-hidden="true" /> Reembolsos pendientes{' '}
+              <span className="text-xs bg-red-200 px-2 py-0.5 rounded-full text-red-800">{refundOrders.length}</span>
+            </h2>
+            <div className="space-y-3">
+              {refundOrders.map((order) => (
+                <OrderCard key={order.id} order={order} borderColor="border-red-300" onSelect={setSelectedOrder} />
+              ))}
+            </div>
+          </motion.section>
+        )}
+
         {/* --- SECCIÓN 1: URGENTES --- */}
         {urgentOrders.length > 0 && (
           <motion.section
@@ -579,7 +836,13 @@ export default function AdminOrdersPage() {
             </h2>
             <div className="space-y-3">
               {urgentOrders.map((order) => (
-                <OrderCard key={order.id} order={order} borderColor="border-orange-300" onSelect={setSelectedOrder} />
+                <OrderCard
+                  key={order.id}
+                  order={order}
+                  borderColor="border-orange-300"
+                  onSelect={setSelectedOrder}
+                  warnings={verificationWarnings(order, orders)}
+                />
               ))}
             </div>
           </motion.section>
@@ -627,6 +890,7 @@ export default function AdminOrdersPage() {
       {selectedOrder && (
         <OrderDetailModal
           order={selectedOrder}
+          allOrders={orders}
           onClose={() => setSelectedOrder(null)}
           onStatusChange={reload}
         />

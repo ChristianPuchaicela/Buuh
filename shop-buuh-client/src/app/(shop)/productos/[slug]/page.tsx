@@ -220,7 +220,7 @@ export default function ProductDetailPage() {
               {product.stock === 1 && (
                 <div className="flex items-center gap-2.5 bg-amber-50 border border-amber-200 text-amber-900 px-4 py-2.5 rounded-xl font-roboto text-xs">
                   <AlertCircle size={15} className="text-amber-600 flex-shrink-0" />
-                  <span>Esta es la <strong>única unidad disponible</strong>. Si alguien la compra, no volverá a estar en stock.</span>
+                  <span>Esta es la <strong>única unidad disponible</strong>. Se aparta para quien pague primero; después no volverá a estar en stock.</span>
                 </div>
               )}
             </div>

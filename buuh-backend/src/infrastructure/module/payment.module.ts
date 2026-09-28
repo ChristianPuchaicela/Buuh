@@ -9,13 +9,17 @@ import { HandlePaymentWebhookUseCase } from '../../application/use-cases/handle-
 import { SimulatePaymentWebhookUseCase } from '../../application/use-cases/simulate-payment-webhook.use-case';
 import { PAYMENT_GATEWAY } from '../../application/ports/payment-gateway.port';
 import { createPaymentGateway } from '../payment-gateways/payment-gateway.factory';
+import { MarkPaymentRefundedUseCase } from '../../application/use-cases/mark-payment-refunded.use-case';
+import { OrderTransitionService } from '../../application/services/order-transition.service';
 
 @Module({
   imports: [ConfigModule], // PAYMENT_PROVIDER y demás variables de pagos
   controllers: [PaymentController],
   providers: [
+    OrderTransitionService, // máquina de estados del pedido (spec 014); sin estado propio
     RegisterPaymentReferenceUseCase,
     AdminVerifyPaymentUseCase,
+    MarkPaymentRefundedUseCase,
     // Pasarela de cobro dinámico (spec 009): null si PAYMENT_PROVIDER no está
     // configurado; lanza (y el backend no arranca) si es 'fake' en producción.
     {

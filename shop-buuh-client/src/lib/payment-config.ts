@@ -36,3 +36,10 @@ export const DEUNA_STATIC = {
 export function isDeunaLinkActive(now: Date = new Date()): boolean {
   return now < new Date(DEUNA_STATIC.payLinkExpiresAt);
 }
+
+/** WhatsApp de Buuh: comprobantes, cambios de pedido y reembolsos. */
+export const WHATSAPP_NUMBER = '593993447232';
+
+export function whatsappUrl(text?: string): string {
+  return `https://wa.me/${WHATSAPP_NUMBER}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}

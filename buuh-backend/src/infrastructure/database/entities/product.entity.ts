@@ -1,6 +1,8 @@
 import { ProductGender } from 'src/domain/enums/app-enums';
-import { Entity, PrimaryGeneratedColumn, Column } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, Check } from 'typeorm';
 
+// El stock nunca puede quedar negativo (spec 014).
+@Check('CHK_products_stock_non_negative', '"stock" >= 0')
 @Entity('products')
 export class Product {
   @PrimaryGeneratedColumn('uuid')

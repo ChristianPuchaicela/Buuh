@@ -19,11 +19,8 @@ import { Payment } from '../../infrastructure/database/entities/payment.entity';
 import { Order } from '../../infrastructure/database/entities/order.entity';
 import { PaymentEvent } from '../../infrastructure/database/entities/payment-event.entity';
 import { OrderStatus, PaymentEventType, PaymentStatus } from '../../domain/enums/app-enums';
-
-// Estados de orden que un pago confirmado lleva a PAID. VERIFYING_PAYMENT
-// incluido: si el cliente subió un comprobante y además pagó con Deuna, el
-// pago confirmado por el proveedor gana.
-const PAYABLE_ORDER_STATUSES = [OrderStatus.PENDING_PAYMENT, OrderStatus.WAITING_PROOF, OrderStatus.VERIFYING_PAYMENT];
+import { PAYABLE_ORDER_STATUSES } from '../../domain/order-state-machine';
+import { OrderTransitionService } from '../services/order-transition.service';
 
 export interface WebhookResult {
   result: PaymentEventType;
@@ -40,6 +37,10 @@ const toCents = (value: number | string) => Math.round(Number(value) * 100);
  *
  * Las transiciones usan UPDATE condicionales (WHERE status IN ...), así dos
  * webhooks simultáneos no pueden aprobar dos veces el mismo pago.
+ *
+ * Spec 014: confirmar el cobro aparta la prenda (OrderTransitionService). Si
+ * ya no hay stock, o la orden ya estaba cancelada o pagada por otro medio, el
+ * dinero entró igual y el pago queda REFUND_PENDING para devolverlo.
  */
 @Injectable()
 export class HandlePaymentWebhookUseCase {
@@ -47,6 +48,7 @@ export class HandlePaymentWebhookUseCase {
 
   constructor(
     private readonly dataSource: DataSource,
+    private readonly transitions: OrderTransitionService,
     @Optional() @Inject(PAYMENT_GATEWAY) private readonly gateway: PaymentGateway | null,
   ) {}
 
@@ -129,14 +131,13 @@ export class HandlePaymentWebhookUseCase {
     );
     if (!approved.affected) return record(PaymentEventType.DUPLICATE); // otro webhook ganó la carrera
 
-    const paid = await manager.update(
-      Order,
-      { id: payment.order.id, status: In(PAYABLE_ORDER_STATUSES) },
-      { status: OrderStatus.PAID },
-    );
-    if (paid.affected) return record(PaymentEventType.CONFIRMED);
+    const result = await this.transitions.confirmPayment(manager, payment.order.id, PAYABLE_ORDER_STATUSES);
+    if (result === 'PAID') return record(PaymentEventType.CONFIRMED);
 
-    // El dinero entró pero la orden no podía pasar a PAID: requiere acción manual.
+    // El dinero entró pero el pedido no se puede cumplir: se devuelve.
+    await manager.update(Payment, { id: payment.id }, { status: PaymentStatus.REFUND_PENDING });
+    if (result === 'OUT_OF_STOCK') return record(PaymentEventType.PAID_WITHOUT_STOCK);
+
     const order = await manager.findOne(Order, { where: { id: payment.order.id } });
     return record(
       order?.status === OrderStatus.CANCELLED

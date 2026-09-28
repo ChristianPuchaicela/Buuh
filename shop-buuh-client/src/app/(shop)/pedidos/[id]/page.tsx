@@ -8,8 +8,8 @@ import Link from 'next/link';
 import { apiJson, ApiError } from '@/lib/api';
 import RequireAuth from '@/components/RequireAuth';
 import ErrorState from '@/components/ErrorState';
-import type { Order as BaseOrder } from '@/types/order';
-import { BANK_TRANSFER } from '@/lib/payment-config';
+import { CANCELLATION_LABELS, refundPayment, unavailableItems, type Order as BaseOrder } from '@/types/order';
+import { BANK_TRANSFER, whatsappUrl } from '@/lib/payment-config';
 
 import { imageSrc } from '@/lib/image-src';
 type Order = BaseOrder;
@@ -151,6 +151,12 @@ function OrderDetail() {
 
   const statusConfig = STATUS_CONFIG[order.status as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.PENDING_PAYMENT;
   const StatusIcon = statusConfig.icon;
+  // Spec 014: la prenda se aparta al confirmar el pago. Si otra persona pagó
+  // antes, no se muestran los datos de pago de un pedido sin pagar.
+  const soldOut = order.status === 'PENDING_PAYMENT' ? unavailableItems(order) : [];
+  const canPay = order.status === 'PENDING_PAYMENT' && soldOut.length === 0;
+  const refund = refundPayment(order);
+  const orderCode = order.id.slice(0, 8).toUpperCase();
 
   return (
     <div className="flex-grow flex flex-col">
@@ -176,6 +182,52 @@ function OrderDetail() {
               </div>
             </div>
           </div>
+
+          {order.status === 'CANCELLED' && (
+            <div role="status" className="mb-6 p-5 border border-red-200 bg-red-50 rounded-lg font-roboto text-sm text-red-900 space-y-2">
+              <p className="font-bold">
+                {order.cancellation_reason ? CANCELLATION_LABELS[order.cancellation_reason] : 'Pedido cancelado'}
+              </p>
+              {order.cancellation_note && <p>Motivo: {order.cancellation_note}</p>}
+              {refund?.status === 'REFUND_PENDING' && (
+                <p>
+                  <strong>Reembolso pendiente:</strong> te devolveremos ${Number(refund.amount).toFixed(2)}.{' '}
+                  <a href={whatsappUrl(`Hola, sobre el reembolso de mi pedido #${orderCode}`)} target="_blank" rel="noopener noreferrer" className="underline font-bold">
+                    Escríbenos por WhatsApp
+                  </a>{' '}
+                  con tus datos bancarios.
+                </p>
+              )}
+              {refund?.status === 'REFUNDED' && (
+                <p>
+                  <strong>Reembolsado</strong>
+                  {refund.refunded_at ? ` el ${new Date(refund.refunded_at).toLocaleDateString('es-EC')}` : ''}.
+                </p>
+              )}
+            </div>
+          )}
+
+          {order.status === 'VERIFYING_PAYMENT' && (
+            <p role="status" className="mb-6 p-4 border border-purple-200 bg-purple-50 rounded-lg font-roboto text-sm text-purple-900">
+              Estamos revisando tu pago. La prenda se aparta cuando lo confirmemos.
+            </p>
+          )}
+
+          {soldOut.length > 0 && (
+            <div role="alert" className="mb-6 p-5 border border-amber-300 bg-amber-50 rounded-lg font-roboto text-sm text-amber-900 space-y-2">
+              <p className="font-bold">
+                {soldOut.length === 1 ? 'Esta prenda ya se vendió' : 'Estas prendas ya se vendieron'}:{' '}
+                {soldOut.map((item) => item.product?.name).join(', ')}
+              </p>
+              <p>
+                No hagas el pago. Si ya pagaste,{' '}
+                <Link href={`/pedidos/${order.id}/pagar`} className="underline font-bold">
+                  registra tu comprobante
+                </Link>{' '}
+                y te devolvemos el dinero. Este pedido se cancela solo en 24 horas.
+              </p>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="border border-neutral-200 rounded p-4">
@@ -285,13 +337,18 @@ function OrderDetail() {
             className="space-y-8"
           >
             {/* CTA DE PAGO (Deuna o transferencia) — spec 009, Fase 0 */}
-            {(order.status === 'PENDING_PAYMENT' || order.status === 'WAITING_PROOF') && (
-              <Link
-                href={`/pedidos/${order.id}/pagar`}
-                className="flex items-center justify-center gap-2 w-full bg-brand text-white py-4 font-roboto text-xs font-bold uppercase tracking-[0.2em] hover:bg-brand-dark transition"
-              >
-                Pagar con Deuna o transferencia
-              </Link>
+            {canPay && (
+              <div className="space-y-2">
+                <Link
+                  href={`/pedidos/${order.id}/pagar`}
+                  className="flex items-center justify-center gap-2 w-full bg-brand text-white py-4 font-roboto text-xs font-bold uppercase tracking-[0.2em] hover:bg-brand-dark transition"
+                >
+                  Pagar con Deuna o transferencia
+                </Link>
+                <p className="font-roboto text-[11px] text-neutral-500 text-center">
+                  La prenda se aparta cuando confirmamos tu pago.
+                </p>
+              </div>
             )}
 
             {/* RESUMEN FINANCIERO */}
@@ -316,8 +373,8 @@ function OrderDetail() {
               </div>
             </div>
 
-            {/* DATOS BANCARIOS (si está pendiente de pago) */}
-            {order.status === 'PENDING_PAYMENT' && (
+            {/* DATOS BANCARIOS (si está pendiente de pago y las prendas siguen disponibles) */}
+            {canPay && (
               <div className="border-2 border-yellow-300 rounded-lg p-6 bg-yellow-50">
                 <h3 className="font-oswald text-lg uppercase mb-4 text-yellow-800">Datos para Transferencia</h3>
                 <div className="space-y-3 font-roboto text-sm">
@@ -350,14 +407,14 @@ function OrderDetail() {
 
                 <div className="mt-6 p-4 bg-white border border-yellow-200 rounded">
                   <p className="font-roboto text-[11px] text-yellow-800 leading-relaxed">
-                    <strong>Importante:</strong> Realiza la transferencia y luego sube el comprobante. Si no subes el comprobante ahora, podrás hacerlo después desde tu perfil en &ldquo;Mis Órdenes&rdquo;.
+                    <strong>Importante:</strong> Realiza la transferencia, envía el comprobante por WhatsApp y registra su número en &ldquo;Pagar&rdquo;. Si no registras el pago en 24 horas, el pedido se cancela solo.
                   </p>
                 </div>
               </div>
             )}
 
             {/* PASOS */}
-            {order.status === 'PENDING_PAYMENT' && (
+            {canPay && (
               <div className="border border-neutral-200 rounded-lg p-6">
                 <h3 className="font-oswald text-lg uppercase mb-4">Pasos</h3>
                 <ol className="space-y-3 font-roboto text-sm">
@@ -371,7 +428,7 @@ function OrderDetail() {
                   </li>
                   <li className="flex gap-3">
                     <span className="flex-shrink-0 w-6 h-6 bg-black text-white rounded-full flex items-center justify-center text-xs font-bold">3</span>
-                    <span>Sube el comprobante abajo</span>
+                    <span>Envíalo por WhatsApp y registra su número</span>
                   </li>
                   <li className="flex gap-3">
                     <span className="flex-shrink-0 w-6 h-6 bg-black text-white rounded-full flex items-center justify-center text-xs font-bold">4</span>

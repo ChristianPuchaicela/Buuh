@@ -66,7 +66,10 @@ export default function AdminDashboardPage() {
     pendingVerification: orders.filter((o) => o.status === 'VERIFYING_PAYMENT').length,
     readyToShip: orders.filter((o) => o.status === 'PAID').length,
     shipped: orders.filter((o) => o.status === 'SHIPPED' || o.status === 'COMPLETED').length,
-    totalRevenue: orders.reduce((sum, o) => sum + Number(o.total_amount), 0),
+    // Solo pedidos cobrados: los sin pagar y los cancelados no son ingresos (spec 014).
+    totalRevenue: orders
+      .filter((o) => ['PAID', 'SHIPPED', 'COMPLETED'].includes(o.status))
+      .reduce((sum, o) => sum + Number(o.total_amount), 0),
   };
 
   if (status === 'loading') {

@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CheckCircle, ExternalLink, RotateCw, TimerOff } from 'lucide-react';
+import { AlertCircle, CheckCircle, ExternalLink, RotateCw, TimerOff } from 'lucide-react';
 import { apiJson, errorMessage } from '@/lib/api';
 import { toast } from '@/store/toast.store';
 
 interface DeunaCharge {
   payment_id: string;
-  status: 'PENDING' | 'APPROVED' | 'EXPIRED' | 'FAILED';
+  // REFUND_PENDING: el cobro entró pero la prenda ya se vendió (spec 014).
+  status: 'PENDING' | 'APPROVED' | 'EXPIRED' | 'FAILED' | 'REFUND_PENDING' | 'REFUNDED';
   amount: string;
   currency: 'USD';
   qr_image: string | null;
@@ -24,14 +25,23 @@ interface PaymentStatusResponse {
   expires_at: string | null;
 }
 
-type Phase = 'creating' | 'pending' | 'expired' | 'approved';
+type Phase = 'creating' | 'pending' | 'expired' | 'approved' | 'refund';
+
+const phaseFor = (status: DeunaCharge['status']): Phase | null =>
+  status === 'APPROVED'
+    ? 'approved'
+    : status === 'REFUND_PENDING' || status === 'REFUNDED'
+      ? 'refund'
+      : status === 'EXPIRED' || status === 'FAILED'
+        ? 'expired'
+        : null;
 
 const POLL_MS = 4000;
 
 interface DeunaDynamicPaymentProps {
   orderId: string;
   shortId: string;
-  /** El proveedor confirmó el pago (la orden ya está PAID en el backend). */
+  /** El proveedor confirmó el pago (orden PAID, o cancelada con reembolso si la prenda ya se vendió). */
   onPaid: () => void;
   /** No se pudo usar el cobro dinámico: volver al QR estático (Fase 0). */
   onFallback: (reason: string) => void;
@@ -64,7 +74,7 @@ export default function DeunaDynamicPayment({ orderId, shortId, onPaid, onFallba
       .then((data) => {
         if (cancelled) return;
         setCharge(data);
-        setPhase(data.status === 'APPROVED' ? 'approved' : 'pending');
+        setPhase(phaseFor(data.status) ?? 'pending');
       })
       .catch((error) => {
         if (!cancelled) onFallback(errorMessage(error, 'Deuna no está disponible en este momento'));
@@ -81,8 +91,8 @@ export default function DeunaDynamicPayment({ orderId, shortId, onPaid, onFallba
     const check = async () => {
       try {
         const res = await apiJson<PaymentStatusResponse>(`/pagos/${paymentId}/estado`);
-        if (res.status === 'APPROVED') setPhase('approved');
-        else if (res.status === 'EXPIRED' || res.status === 'FAILED') setPhase('expired');
+        const next = phaseFor(res.status);
+        if (next) setPhase(next);
       } catch {
         // Error de red puntual: se reintenta en el próximo ciclo.
       }
@@ -100,8 +110,8 @@ export default function DeunaDynamicPayment({ orderId, shortId, onPaid, onFallba
 
   // Pago confirmado: avisar a la página (que redirige al detalle de la orden).
   useEffect(() => {
-    if (phase !== 'approved') return;
-    const timer = setTimeout(onPaid, 2500);
+    if (phase !== 'approved' && phase !== 'refund') return;
+    const timer = setTimeout(onPaid, phase === 'refund' ? 6000 : 2500);
     return () => clearTimeout(timer);
   }, [phase, onPaid]);
 
@@ -120,7 +130,8 @@ export default function DeunaDynamicPayment({ orderId, shortId, onPaid, onFallba
     try {
       await apiJson(`/pagos/dev/simular-webhook/${paymentId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       const res = await apiJson<PaymentStatusResponse>(`/pagos/${paymentId}/estado`);
-      if (res.status === 'APPROVED') setPhase('approved');
+      const next = phaseFor(res.status);
+      if (next) setPhase(next);
     } catch (error) {
       toast.error(errorMessage(error, 'No se pudo simular el pago'));
     } finally {
@@ -137,6 +148,7 @@ export default function DeunaDynamicPayment({ orderId, shortId, onPaid, onFallba
       {/* Región viva: anuncia los cambios de estado a lectores de pantalla. */}
       <div aria-live="polite" className="sr-only">
         {phase === 'approved' && '¡Pago confirmado!'}
+        {phase === 'refund' && 'Recibimos tu pago, pero la prenda ya se vendió. Te devolveremos el dinero.'}
         {(phase === 'expired' || timedOut) && 'El código expiró.'}
       </div>
 
@@ -152,6 +164,17 @@ export default function DeunaDynamicPayment({ orderId, shortId, onPaid, onFallba
           <p className="font-oswald text-3xl uppercase text-black mb-2">¡Pago confirmado!</p>
           <p className="font-roboto text-sm text-neutral-600">
             Deuna confirmó tu pago de ${charge?.amount}. Te llevamos a tu orden #{shortId}...
+          </p>
+        </div>
+      )}
+
+      {phase === 'refund' && (
+        <div className="py-12 text-center">
+          <AlertCircle size={56} className="mx-auto mb-4 text-amber-600" aria-hidden="true" />
+          <p className="font-oswald text-3xl uppercase text-black mb-2">La prenda ya se vendió</p>
+          <p className="font-roboto text-sm text-neutral-600">
+            Deuna confirmó tu pago de ${charge?.amount}, pero otra persona pagó antes. Te devolveremos el dinero.
+            Te llevamos a tu orden #{shortId}...
           </p>
         </div>
       )}

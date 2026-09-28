@@ -51,6 +51,7 @@ Draft → Aprobada → En progreso → Implementada
 | [011](./011-tipografia-y-producto-en-movil.md) | Tipografía de marca y tarjeta de producto usable en móvil | Implementada (verificación manual; tests pendientes de 005) | frontend |
 | [012](./012-accesibilidad-teclado-y-dialogos.md) | Accesibilidad: teclado, diálogos y landmarks | Implementada (verificación manual; reduced-motion sin verificar en navegador; tests pendientes de 005) | frontend |
 | [013](./013-subida-de-imagenes-de-producto.md) | Subida de imágenes de producto (guardadas en la base de datos) | Implementada | ambos |
+| [014](./014-apartado-y-estados-del-pedido.md) | Apartado de prendas al confirmar el pago y máquina de estados del pedido | Implementada (falta verificación en navegador de las vistas del cliente) | ambos |
 
 ### Diferido (sin spec todavía, a propósito)
 

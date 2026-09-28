@@ -8,6 +8,8 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    /** Cuerpo completo del error, p. ej. `code` y `orderId` del 409 OPEN_ORDER_EXISTS (spec 014). */
+    public readonly body: Record<string, unknown> | null = null,
   ) {
     super(message);
     this.name = "ApiError";
@@ -67,7 +69,7 @@ export async function apiJson<T>(path: string, options: RequestInit = {}): Promi
   if (!res.ok) {
     const raw = body?.message;
     const message = Array.isArray(raw) ? raw.join(", ") : raw || `Error ${res.status}`;
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, body && typeof body === "object" ? body : null);
   }
 
   return body as T;

@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsArray, ValidateNested, IsUUID, IsInt, Min, IsEmail, IsOptional } from 'class-validator';
+import { IsString, IsNotEmpty, IsArray, ValidateNested, IsUUID, IsInt, Min, IsEmail, IsOptional, ArrayNotEmpty, ArrayMaxSize } from 'class-validator';
 import { Type } from 'class-transformer';
 
 class OrderItemDto {
@@ -46,6 +46,8 @@ class ShippingAddressDto {
 
 export class CreateOrderDto {
   @IsArray()
+  @ArrayNotEmpty()
+  @ArrayMaxSize(50)
   @ValidateNested({ each: true })
   @Type(() => OrderItemDto)
   items: OrderItemDto[];
