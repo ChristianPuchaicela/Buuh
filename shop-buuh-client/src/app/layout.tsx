@@ -5,6 +5,7 @@ import ToastContainer from "@/components/ToastContainer";
 import CartSync from "@/components/CartSync";
 import SkipLink from "@/components/SkipLink";
 import Providers from "@/components/Providers";
+import { DEFAULT_OG_IMAGE, IS_INDEXABLE, NO_INDEX, SITE_NAME, SITE_URL } from "@/lib/site";
 
 // Tipografía de marca (spec 011): Oswald para titulares, Roboto para texto.
 // next/font las autoaloja en build (sin requests a Google en runtime, compatible
@@ -24,30 +25,30 @@ const roboto = Roboto({
   variable: "--font-roboto-next",
 });
 
+// Metadata base del sitio (spec 015). La URL pública sale de
+// NEXT_PUBLIC_SITE_URL (el dominio aún no está definido); cada página agrega
+// su título a la plantilla y, si corresponde, su propia imagen al compartir.
 export const metadata: Metadata = {
-  title: "Buuh | Second Life",
-  description: "Tienda oficial Buuh. Moda premium con historia. Lujo sostenible en Ecuador.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "Buuh | Second Life", template: "%s | Buuh" },
+  description: "Tienda oficial Buuh. Moda premium de segunda mano con historia. Lujo sostenible en Ecuador.",
+  applicationName: SITE_NAME,
+  // Sin dominio o fuera de producción, nada se indexa (IS_INDEXABLE).
+  robots: IS_INDEXABLE ? { index: true, follow: true } : NO_INDEX,
   openGraph: {
     title: "Buuh | Second Life",
     description: "Moda premium con historia. Lujo sostenible en Ecuador.",
-    url: "https://buuh.com.ec",
-    siteName: "Buuh",
-    images: [
-      {
-        url: "https://plus.unsplash.com/premium_photo-1695575576052-7c271876b075?q=80&w=687&auto=format&fit=crop",
-        width: 1200,
-        height: 630,
-        alt: "Buuh Second Life",
-      }
-    ],
+    siteName: SITE_NAME,
+    locale: "es_EC",
     type: "website",
+    images: [DEFAULT_OG_IMAGE],
   },
   twitter: {
     card: "summary_large_image",
     title: "Buuh | Second Life",
     description: "Moda premium con historia. Lujo sostenible en Ecuador.",
-    images: ["https://plus.unsplash.com/premium_photo-1695575576052-7c271876b075?q=80&w=687&auto=format&fit=crop"],
-  }
+    images: [DEFAULT_OG_IMAGE.url],
+  },
 };
 
 export default function RootLayout({

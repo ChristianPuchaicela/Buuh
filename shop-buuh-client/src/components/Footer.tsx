@@ -21,8 +21,8 @@ export default function Footer() {
             <h2 className="font-oswald text-[11px] uppercase tracking-[0.3em] text-neutral-400 mb-2 font-bold">Explorar</h2>
             <Link href="/productos" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Novedades</Link>
             <Link href="/#historia" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Nuestra Historia</Link>
-            <Link href="/productos?category=mujer" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Catálogo Mujer</Link>
-            <Link href="/productos?category=hombre" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Catálogo Hombre</Link>
+            <Link href="/productos?genero=femenino" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Catálogo Mujer</Link>
+            <Link href="/productos?genero=masculino" className="font-roboto text-[10px] hover:text-white text-neutral-400 transition-colors uppercase tracking-[0.15em]">Catálogo Hombre</Link>
         </div>
 
         {/* Soporte */}

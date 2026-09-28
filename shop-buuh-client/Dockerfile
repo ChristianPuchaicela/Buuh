@@ -13,6 +13,10 @@ COPY . .
 # Por eso va como build-arg y no como variable de entorno del contenedor final.
 ARG NEXT_PUBLIC_API_URL
 ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+# URL pública del sitio (spec 015): canónicas, sitemap y Open Graph. Sin ella
+# el sitio no se indexa (robots.txt bloquea todo). Se incrusta en el build.
+ARG NEXT_PUBLIC_SITE_URL
+ENV NEXT_PUBLIC_SITE_URL=$NEXT_PUBLIC_SITE_URL
 
 RUN npm run build
 

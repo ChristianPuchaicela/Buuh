@@ -9,6 +9,7 @@ import { DeleteProductUseCase } from '../../application/use-cases/delete-product
 import { Roles } from 'src/infrastructure/auth/decorators/roles.decorator';
 import { ProductGender, UserRole } from 'src/domain/enums/app-enums';
 import { RolesGuard } from 'src/infrastructure/auth/guards/roles.guard';
+import { SkipThrottle } from '@nestjs/throttler';
 
 @Controller(['productos', 'products'])
 export class ProductController {
@@ -26,6 +27,9 @@ export class ProductController {
     return this.createProductUseCase.execute(dto);
   }
 
+  // Lecturas públicas fuera del límite global por IP (spec 015): con render en
+  // el servidor, todas las visitas llegan desde la IP del frontend.
+  @SkipThrottle()
   @Get()
   async findAll(
     @Query('gender') gender?: ProductGender,
@@ -57,10 +61,12 @@ export class ProductController {
     return this.productRepository.findAll({ gender });
   }
 
-  @Get(':slug') 
+  @SkipThrottle()
+  @Get(':slug')
   async findOne(@Param('slug') slug: string) {
     const product = await this.productRepository.findBySlug(slug);
-    if (!product) {
+    // Un producto inactivo no existe para la tienda (spec 015: 404 real).
+    if (!product || !product.is_active) {
       throw new NotFoundException(`Producto con slug '${slug}' no encontrado`);
     }
     return product;

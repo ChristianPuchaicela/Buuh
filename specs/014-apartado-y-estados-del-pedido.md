@@ -1,6 +1,6 @@
 # 014 — Apartado de prendas al confirmar el pago y máquina de estados del pedido
 
-**Estado:** Implementada (2026-09-27) — backend con tests unitarios y e2e 22/22; admin verificado en navegador (aprobar, aprobar sin stock, avisos). Falta verificar en navegador: vistas del cliente, rechazar, cancelar y marcar reembolsado
+**Estado:** Implementada (2026-09-27): tests unitarios del backend, prueba e2e contra la API (22/22) y verificación en navegador del cliente (carrito con pedido abierto, pago con prenda vendida, cancelación con reembolso) y del admin (aprobar, aprobar sin stock, rechazar con motivo, cancelar, marcar reembolsado, avisos).
 **Área:** ambos
 **Autor:** Christian (borrador: Claude)
 **Fecha:** 2026-09-27
@@ -218,7 +218,7 @@ Las rutas en español son las principales; se mantienen los alias en inglés.
 
 **`products`:** `CHECK (stock >= 0)`.
 
-**`payment_events`:** `PaymentEventType` agrega `PAID_WITHOUT_STOCK`. Es texto, no un enum de Postgres.
+**`payment_events`:** `payment_events_type_enum` agrega `PAID_WITHOUT_STOCK`.
 
 ### Migración `OrderReservationRules`
 
@@ -276,48 +276,48 @@ Las rutas en español son las principales; se mantienen los alias en inglés.
 
 ## Criterios de aceptación
 
-- [ ] Crear un pedido no cambia el stock; con stock insuficiente al crearlo responde 400.
-- [ ] Un cliente con un pedido `PENDING_PAYMENT` o `VERIFYING_PAYMENT` recibe 409 `OPEN_ORDER_EXISTS` con el id.
-- [ ] `POST /pedidos` responde 429 al superar 5 por minuto.
-- [ ] Registrar comprobante:
+- [x] Crear un pedido no cambia el stock; con stock insuficiente al crearlo responde 400.
+- [x] Un cliente con un pedido `PENDING_PAYMENT` o `VERIFYING_PAYMENT` recibe 409 `OPEN_ORDER_EXISTS` con el id.
+- [x] `POST /pedidos` responde 429 al superar 5 por minuto.
+- [x] Registrar comprobante:
   - desde `PENDING_PAYMENT`: la orden pasa a `VERIFYING_PAYMENT` y el stock no cambia;
   - desde otro estado: 409.
-- [ ] Admin aprueba con stock: `PAID`, pago `APPROVED` con `paid_at`, stock descontado una vez y `stock_reserved = true`.
-- [ ] Admin aprueba sin stock: `CANCELLED (OUT_OF_STOCK)`, pago `REFUND_PENDING`, stock sin cambios, respuesta `OUT_OF_STOCK`.
-- [ ] Pedido con dos prendas y una agotada: al aprobar no se aparta ninguna.
-- [ ] Dos aprobaciones concurrentes de la misma pieza única (stock 1) en pedidos distintos: exactamente una `PAID` y la otra `OUT_OF_STOCK`, con stock final 0. Se prueba con un script contra Postgres real.
-- [ ] Rechazar sin motivo: 400.
-- [ ] Rechazar con motivo: `CANCELLED (PAYMENT_REJECTED)`, nota guardada, pago `FAILED` y stock sin cambios.
-- [ ] Aprobar o rechazar un pago que no está `PENDING`: 409, sin cambios.
-- [ ] `PATCH /pedidos/:id/estado`:
+- [x] Admin aprueba con stock: `PAID`, pago `APPROVED` con `paid_at`, stock descontado una vez y `stock_reserved = true`.
+- [x] Admin aprueba sin stock: `CANCELLED (OUT_OF_STOCK)`, pago `REFUND_PENDING`, stock sin cambios, respuesta `OUT_OF_STOCK`.
+- [x] Pedido con dos prendas y una agotada: al aprobar no se aparta ninguna.
+- [x] Dos aprobaciones concurrentes de la misma pieza única (stock 1) en pedidos distintos: exactamente una `PAID` y la otra `OUT_OF_STOCK`, con stock final 0. Se prueba con un script contra Postgres real.
+- [x] Rechazar sin motivo: 400.
+- [x] Rechazar con motivo: `CANCELLED (PAYMENT_REJECTED)`, nota guardada, pago `FAILED` y stock sin cambios.
+- [x] Aprobar o rechazar un pago que no está `PENDING`: 409, sin cambios.
+- [x] `PATCH /pedidos/:id/estado`:
   - `PAID` o `CANCELLED`: 400;
   - `SHIPPED` desde `PAID`: 200;
   - `SHIPPED` desde `VERIFYING_PAYMENT`: 409.
-- [ ] Cancelar (admin):
+- [x] Cancelar (admin):
   - desde `PENDING_PAYMENT`: 200, con el cobro Deuna pendiente pasado a `EXPIRED`;
   - desde `VERIFYING_PAYMENT`: 409;
   - un cliente: 403.
-- [ ] Webhook de Deuna aprobado:
+- [x] Webhook de Deuna aprobado:
   - sobre `PENDING_PAYMENT` o `VERIFYING_PAYMENT` con stock: `PAID` y stock apartado una vez;
   - sin stock: `CANCELLED (OUT_OF_STOCK)`, pago `REFUND_PENDING` y evento `PAID_WITHOUT_STOCK`;
   - sobre una orden `CANCELLED`: pago `REFUND_PENDING`.
-- [ ] Marcar reembolsado:
+- [x] Marcar reembolsado:
   - `REFUND_PENDING` → `REFUNDED` con `refunded_at`;
   - desde otro estado: 409;
   - un no admin: 403.
-- [ ] Vencimiento:
+- [x] Vencimiento:
   - `PENDING_PAYMENT` de más de 24 h → `CANCELLED (EXPIRED_UNPAID)`;
   - con un cobro Deuna vigente no se vence;
   - `VERIFYING_PAYMENT` nunca vence.
-- [ ] Migración, probada en la base local:
+- [x] Migración, probada en la base local:
   - stock devuelto a las órdenes `PENDING_PAYMENT` y `VERIFYING_PAYMENT`;
   - `stock_reserved = true` en las órdenes `PAID`, `SHIPPED` y `COMPLETED`;
   - existe el `CHECK (stock >= 0)`.
-- [ ] Frontend, cliente:
+- [x] Frontend, cliente:
   - la página de pago oculta los datos de pago si una prenda no está disponible y muestra el aviso de apartado;
   - el checkout lleva al pedido existente ante el 409;
   - el cliente ve el motivo de la cancelación y el estado del reembolso.
-- [ ] Frontend, admin:
+- [x] Frontend, admin:
   - ve Aprobar, Rechazar con motivo y Cancelar;
   - ve los cuatro avisos y la sección de reembolsos.
 
@@ -328,3 +328,10 @@ Las rutas en español son las principales; se mantienen los alias en inglés.
 - **Avisar al cliente** por correo o WhatsApp de aprobaciones, rechazos y reembolsos.
 - **Verificación de correo** al registrarse.
 - **Deuna dinámico real** (spec 009, D1): elimina los comprobantes falsos.
+
+## Desviaciones durante la implementación
+
+- **Filtro global de excepciones:** conserva los campos extra de los errores 4xx, como `code` y `orderId` del 409 `OPEN_ORDER_EXISTS`. Antes los descartaba y el frontend no podía llevar al cliente a su pedido abierto. En los 5xx no agrega nada.
+- **Prenda vendida en la página de pago:** en lugar de solo ocultar los datos de pago, se ofrece registrar el comprobante con el texto "¿Ya pagaste?". Si el admin lo aprueba, el pedido pasa a `OUT_OF_STOCK` con reembolso pendiente, que es la ruta de reembolso ya prevista.
+- **Dashboard del admin:** el ingreso total solo suma los pedidos `PAID`, `SHIPPED` y `COMPLETED`.
+- **`POST /pedidos`:** exige al menos 1 ítem y como máximo 50.

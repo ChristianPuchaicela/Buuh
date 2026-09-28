@@ -4,7 +4,7 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 
 export const metadata: Metadata = {
-  title: 'Página no encontrada · Buuh',
+  title: 'Página no encontrada', // la plantilla del layout agrega "| Buuh"
 };
 
 // 404 de la app (spec 010): responde con status 404 y mantiene la navegación.

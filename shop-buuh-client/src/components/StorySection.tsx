@@ -48,18 +48,12 @@ export default function StorySection() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch mb-16">
 
           {/* IMAGEN EDITORIAL (5 Columnas) */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96 }}
-            whileInView={{ opacity: 1, scale: 1 }}
-            viewport={{ once: true }}
-            transition={{ duration: 0.7 }}
-            className="lg:col-span-5 relative rounded-2xl overflow-hidden bg-neutral-200 shadow-lg min-h-[380px] lg:min-h-full group"
-          >
+          <div className="lg:col-span-5 relative rounded-2xl overflow-hidden bg-neutral-200 shadow-lg min-h-[380px] lg:min-h-full">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/story-brand.jpg"
               alt="Taller de diseño y prendas seleccionadas Buuh en Quito"
-              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-700"
+              className="w-full h-full object-cover object-center"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
             <div className="absolute bottom-6 left-6 right-6 text-white">
@@ -70,7 +64,7 @@ export default function StorySection() {
                 «La ropa con propósito no caduca; evoluciona.»
               </p>
             </div>
-          </motion.div>
+          </div>
 
           {/* LAS DOS ETAPAS (7 Columnas) */}
           <div className="lg:col-span-7 flex flex-col justify-between gap-6">

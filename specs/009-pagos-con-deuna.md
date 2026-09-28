@@ -295,3 +295,9 @@ Además:
 - Tarjetas (Pagomedios, PayPhone o Kushki) reutilizando el puerto `PaymentGateway`.
 - Reembolsos desde el panel admin.
 - Facturación electrónica SRI al confirmar el pago.
+
+## Actualización 2026-09-27 (Christian): el QR estático es el método definitivo
+
+El QR estático de Deuna (`public/pagos/deuna-qr.png`) no cambia y es el método de pago con Deuna en producción, con confirmación manual del admin. Solo vence el link de cobro "Abrir Deuna" (2026-10-27); el QR sigue funcionando después.
+
+El adaptador del proveedor real para el cobro dinámico (Fase 1, D1) queda **sin prioridad**. El puerto `PaymentGateway` y el proveedor simulado se mantienen para cuando haga falta.

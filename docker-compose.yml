@@ -69,6 +69,13 @@ services:
       # Esta URL la usa el navegador del host, no otro contenedor — por eso
       # es localhost:3000 (el puerto publicado), no http://backend:3000.
       NEXT_PUBLIC_API_URL: http://localhost:3000
+      # El render en el servidor de Next.js (spec 015) corre DENTRO del
+      # contenedor: ahí localhost:3000 sería el propio frontend, así que usa la
+      # red interna de Docker. No es NEXT_PUBLIC_: no llega al navegador.
+      API_INTERNAL_URL: http://backend:3000
+      # URL pública del sitio (canónicas, sitemap, Open Graph). El dominio aún
+      # no está definido (spec 015, D1); en producción se cambia aquí.
+      NEXT_PUBLIC_SITE_URL: http://localhost:3002
       WATCHPACK_POLLING: "true"
       CHOKIDAR_USEPOLLING: "true"
     volumes:
